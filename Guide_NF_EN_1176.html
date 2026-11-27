@@ -356,6 +356,11 @@ h3.sh3{color:#2dd4bf;font-size:.8rem;margin:12px 0 6px;font-weight:600}
 @keyframes phrot{to{transform:rotate(360deg)}}
 .ph-hs{background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.35);border-radius:10px;padding:10px 14px;margin:10px 0;color:#fb7185;font-weight:700;font-size:.85rem}
 .ph-card{margin-top:10px}
+.ph-grp{margin-top:14px;padding-top:4px;border-top:1px dashed #2d3748}
+.ph-grp:first-child{border-top:none}
+.ph-card-sol{margin-top:6px;border-left:3px solid #22c55e !important}
+.ph-lbl{font-size:.62rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;margin:2px 0 3px}
+.obs-risk{color:#f59e0b;font-weight:600}
 .ph-ai-tag{font-size:.62rem;color:#64748b;margin-top:6px;font-style:italic}
 @media(max-width:640px){.ph-fields{grid-template-columns:1fr}}
 
@@ -6065,10 +6070,10 @@ function phPrompt(notes, hasImg) {
     "Si un doigt, une main ou un objet (stylo, mètre) pointe un endroit sur la photo, c'est la zone que l'inspecteur veut signaler : concentre l'analyse sur cette zone et place ce défaut en premier.",
     "1) Identifie le type d'équipement (toboggan, balançoire, manège, structure combinée, tourniquet, portique, etc.).",
     "2) Repère les défauts et risques visibles : corrosion, pourriture du bois, fissures, échardes, visserie/caches manquants, ouvertures de coincement, déformations, usure, propreté, état du sol amortissant, etc.",
-    "3) Pour chaque défaut (1 à 3, le plus grave en premier), propose une observation terrain dans le style exact de l'inspecteur : constat court et factuel (ex. \"___ capuchon(s) de protection manquant(s), à mettre en place.\" — utilise ___ pour les quantités à compléter sur le terrain), la référence normative précise (ex. \"NF EN 1176-1 § 4.2.5\"), et une action corrective commençant par \"→ \".",
+    "3) Pour chaque défaut (1 à 3, le plus grave en premier), propose une observation terrain dans le style exact de l'inspecteur : constat court et factuel (ex. \"___ capuchon(s) de protection manquant(s), à mettre en place.\" — utilise ___ pour les quantités à compléter sur le terrain), la référence normative précise (ex. \"NF EN 1176-1 § 4.2.5\"), le risque encouru en quelques mots (ex. \"Risque de coincement de la tête.\", \"Risque de chute.\", \"Risque de coupure.\"), et une action corrective commençant par \"→ \".",
     "Critères clés à appliquer : ouvertures 89–230 mm accessibles = coincement tête (Critique, mise hors service) ; ouvertures 8–25 mm = coincement doigts ; hauteur de chute libre max 3 000 mm ; sol amortissant exigé si HCL > 600 mm ; béton/asphalte interdits dans la zone d'impact ; corrosion perforante sur poteau porteur, soudure fissurée, pourriture = Critique ; propreté, petites fissures, usure esthétique = Mineure.",
     "Réponds UNIQUEMENT en JSON valide, sans texte autour :",
-    '{"observations":[{"gravite":"Critique|Majeure|Mineure","equipement":"type d\'équipement","constat":"...","norme":"NF EN ... § ...","action":"→ ...","hors_service":false}],"erreur":""}',
+    '{"observations":[{"gravite":"Critique|Majeure|Mineure","equipement":"type d\'équipement","constat":"...","norme":"NF EN ... § ...","risque":"Risque de ...","action":"→ ...","hors_service":false}],"erreur":""}',
     "Propose 1 à 3 observations, classées de la plus probable à la moins probable, même si la photo est floue ou petite. N'ajoute une observation que si un indice VISIBLE sur la photo ou une phrase des notes la justifie : ne complète jamais avec un défaut générique, et ne recopie pas un exemple de la bibliothèque comme s'il était constaté. Indique ta certitude dans le champ \"confiance\" (haute|moyenne|faible). Une observation de confiance faible commence le constat par \"À vérifier : \". N'invente jamais une mesure : utilise ___.",
     "Ajoute le champ \"confiance\" à chaque observation du JSON.",
     "Si la photo ne montre ni aire de jeux ni équipement de jeu (et qu'il n'y a pas de notes), renvoie une liste vide et explique dans \"erreur\"."
@@ -6181,20 +6186,35 @@ function phRender(res) {
     var g = (o.gravite || '').toLowerCase();
     var gcls = g.indexOf('crit') >= 0 ? 'g-crit' : (g.indexOf('maj') >= 0 ? 'g-maj' : 'g-min');
     var glab = g.indexOf('crit') >= 0 ? 'Critique' : (g.indexOf('maj') >= 0 ? 'Majeure' : 'Mineure');
+    var meta = '<div class="mine-meta"><span class="mine-g ' + gcls + '">' + glab + '</span>' +
+      (o.equipement ? '<span class="mine-n" style="color:#94a3b8">' + phEscape(o.equipement) + '</span>' : '') +
+      (o.confiance ? '<span class="ph-conf">confiance ' + phEscape(o.confiance) + '</span>' : '') + '</div>';
+    var grp = document.createElement('div');
+    grp.className = 'ph-grp';
+    // Encadré 1 : observation + norme + risque encouru
     var el = document.createElement('div');
-    el.className = 'obs-item ph-card' + (gcls === 'g-crit' ? '' : '');
+    el.className = 'obs-item ph-card ph-card-obs';
     el.setAttribute('data-g', glab);
     el.setAttribute('onclick', 'cp(this)');
     el.innerHTML =
-      '<span class="copy-hint">📋 copier</span>' +
-      '<div class="mine-meta"><span class="mine-g ' + gcls + '">' + glab + '</span>' +
-      (o.equipement ? '<span class="mine-n" style="color:#94a3b8">' + phEscape(o.equipement) + '</span>' : '') +
-      (o.confiance ? '<span class="ph-conf">confiance ' + phEscape(o.confiance) + '</span>' : '') + '</div>' +
+      '<span class="copy-hint">📋 copier</span>' + meta +
+      '<div class="ph-lbl">Observation · norme · risque</div>' +
       '<div class="obs-text"><span class="obs-c">' + phEscape(o.constat || '') + '</span> ' +
       '<span class="obs-norm">' + phEscape(o.norme || '') + '</span> ' +
-      '<span class="obs-ok">' + phEscape(o.action || '') + '</span></div>' +
-      (o.hors_service && !hsDone ? '' : '');
-    box.appendChild(el);
+      (o.risque ? '<span class="obs-risk">' + phEscape(o.risque) + '</span>' : '') + '</div>';
+    grp.appendChild(el);
+    // Encadré 2 : préconisation / solution (copie séparée pour SuiviNC)
+    if (o.action) {
+      var el2 = document.createElement('div');
+      el2.className = 'obs-item ph-card ph-card-sol';
+      el2.setAttribute('onclick', 'cp(this)');
+      el2.innerHTML =
+        '<span class="copy-hint">📋 copier</span>' +
+        '<div class="ph-lbl">Préconisation</div>' +
+        '<div class="obs-text"><span class="obs-ok">' + phEscape(o.action) + '</span></div>';
+      grp.appendChild(el2);
+    }
+    box.appendChild(grp);
     if (o.hors_service && !hsDone) {
       hs.innerHTML = '<div class="ph-hs">⛔ Au moins un défaut détecté justifie potentiellement une MISE HORS SERVICE IMMÉDIATE de l\'équipement (NF EN 1176-7 § 6.2.1) — à confirmer sur le terrain.</div>';
       hsDone = true;
