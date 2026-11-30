@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1a1d27">
+<link rel="manifest" href="manifest-aires.webmanifest">
+<link rel="icon" href="icon-aires-192.png">
+<link rel="apple-touch-icon" href="icon-aires-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Aires de Jeux — Strasbourg EVN</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{
+  --bg:#0f1117;--panel:#1a1d27;--card:#22263a;--accent:#4a9eff;--fav:#ffd54f;
+  --txt:#e8eaf0;--txt2:#8892b0;--border:#2a3050;--radius:12px;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}
+#app{display:flex;flex-direction:column;height:100%;}
+button{font-family:inherit;}
+
+#header{padding:10px 14px 6px;background:var(--panel);border-bottom:1px solid var(--border);flex-shrink:0;}
+#header h1{font-size:15px;font-weight:700;color:var(--accent);letter-spacing:.3px;}
+#header .sub{font-size:11px;color:var(--txt2);margin-top:1px;}
+
+#searchbar{padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--border);flex-shrink:0;display:flex;gap:6px;align-items:center;}
+#searchInput{flex:1;min-width:0;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--txt);font-size:14px;outline:none;}
+#searchInput:focus{border-color:var(--accent);}
+.sbtn,#secSel,#stSel{background:var(--border);border:none;border-radius:8px;color:var(--txt2);padding:8px 9px;font-size:13px;cursor:pointer;flex-shrink:0;white-space:nowrap;}
+#secSel,#stSel{appearance:none;-webkit-appearance:none;padding:8px 8px;max-width:78px;}
+.sbtn.on{background:#4a9eff22;color:var(--accent);}
+
+#filters{display:flex;gap:6px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--border);overflow-x:auto;flex-shrink:0;scrollbar-width:none;}
+#filters::-webkit-scrollbar{display:none;}
+.ftag{border:1px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c);border-radius:20px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;opacity:.45;transition:.15s;}
+.ftag.on{opacity:1;}
+
+#tabs{display:flex;background:var(--panel);border-bottom:1px solid var(--border);flex-shrink:0;}
+.tab{flex:1;padding:9px;text-align:center;font-size:12px;font-weight:600;color:var(--txt2);cursor:pointer;border-bottom:2px solid transparent;}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+#main{flex:1;overflow:hidden;position:relative;}
+#mapView,#map{width:100%;height:100%;}
+#mapView{display:none;}
+#listView{height:100%;overflow-y:auto;padding:8px;display:none;}
+.leaflet-container{background:#e8e6e1;}
+.leaflet-popup-content-wrapper{background:#1a1d27!important;border:1px solid #2a3050;border-radius:12px!important;color:#e8eaf0;}
+.leaflet-popup-tip{background:#1a1d27!important;}
+.leaflet-popup-content{margin:12px!important;}
+.leaflet-container a.leaflet-popup-close-button{color:#8892b0;}
+
+.lpop{min-width:210px;}
+.lpop h3{font-size:13px;font-weight:700;color:#fff;margin-bottom:2px;}
+.lpop .meta{font-size:10px;color:var(--txt2);margin-bottom:4px;}
+.lpop .adr{font-size:11px;color:#aaa;margin-bottom:6px;}
+.badges{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;}
+.badge{padding:2px 7px;border-radius:10px;font-size:10px;font-weight:700;background:#2a3050;color:#c5cbe0;}
+.badge.ferme{background:#ef535033;color:#ef5350;}
+.navbtns{display:flex;gap:6px;flex-wrap:wrap;}
+.navbtn{flex:1;padding:7px;border-radius:8px;border:none;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none;text-align:center;display:block;}
+.navbtn.gm{background:#4a9eff;color:#fff!important;}
+.navbtn.waze{background:#00c0f3;color:#fff!important;}
+.navbtn.prox{background:#2a3050;color:#e8eaf0;flex-basis:100%;}
+.navbtn.favbtn{background:var(--border);color:var(--fav);flex:0 0 auto;padding:7px 10px;}
+
+.site-card{background:var(--card);border-radius:var(--radius);margin-bottom:8px;border:1px solid var(--border);cursor:pointer;}
+.site-card.closed{opacity:.55;}
+.card-head{padding:11px 13px 7px;display:flex;align-items:flex-start;gap:10px;}
+.card-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:3px;}
+.card-info{flex:1;min-width:0;}
+.card-nom{font-size:13px;font-weight:700;line-height:1.3;}
+.card-adr{font-size:11px;color:var(--txt2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.card-dist{font-size:11px;color:var(--accent);font-weight:600;flex-shrink:0;}
+.card-foot{padding:0 13px 10px;display:flex;gap:6px;align-items:center;}
+.card-svc{font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;}
+.card-q{font-size:10px;color:var(--txt2);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.card-actions{display:flex;gap:5px;}
+.card-btn{padding:5px 8px;border-radius:7px;border:none;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none;background:#4a9eff22;color:var(--accent);}
+.card-btn.fav{background:transparent;color:var(--txt2);font-size:15px;padding:4px 5px;}
+.card-btn.fav.on{color:var(--fav);}
+
+/* PANNEAU PROXIMITÉ */
+#proxPanel,#tourPanel{position:absolute;left:0;right:0;bottom:0;max-height:55%;background:var(--panel);border-top:1px solid var(--border);border-radius:14px 14px 0 0;z-index:1000;display:none;flex-direction:column;box-shadow:0 -6px 20px #0008;}
+#proxPanel.open,#tourPanel.open{display:flex;}
+#tourHead{padding:10px 12px 4px;display:flex;align-items:center;gap:8px;}
+#tourTitle{flex:1;font-size:13px;font-weight:700;}
+#tourTools{display:flex;gap:6px;padding:0 12px 6px;flex-wrap:wrap;}
+#tourTools button,#tourTools select{background:var(--card);border:1px solid var(--border);color:var(--txt);border-radius:8px;padding:5px 8px;font-size:11px;font-weight:600;cursor:pointer;}
+#tourTools .warn{color:#ef5350;}
+#tourLinks{display:flex;gap:6px;padding:0 12px 8px;flex-wrap:wrap;}
+#tourLinks a{flex:1;min-width:110px;background:#4a9eff;color:#fff;text-decoration:none;text-align:center;border-radius:8px;padding:7px 6px;font-size:12px;font-weight:700;}
+#tourList{overflow-y:auto;padding:0 8px 10px;}
+.trow{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border);font-size:12px;}
+.tnum{width:22px;height:22px;border-radius:50%;background:#4a9eff;color:#fff;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.trow .pn{flex:1;min-width:0;cursor:pointer;}
+.trow .pn b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.trow .pn small{color:var(--txt2);font-size:10px;}
+.tbtn{background:var(--border);border:none;color:var(--txt2);border-radius:6px;padding:4px 7px;font-size:11px;cursor:pointer;}
+.tnumIcon{background:#4a9eff;color:#fff;border:2px solid #fff;border-radius:50%;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px #0008;}
+#legend{position:absolute;top:8px;left:8px;z-index:900;background:#1a1d27e8;border:1px solid var(--border);border-radius:10px;padding:6px 9px;font-size:11px;display:none;}
+#legend div{display:flex;align-items:center;gap:6px;margin:2px 0;cursor:pointer;}
+#legend i{width:10px;height:10px;border-radius:50%;display:inline-block;}
+#legend .t{font-weight:700;color:var(--accent);cursor:default;}
+.badge.k{font-weight:800;}
+.hist{font-size:10px;color:var(--txt2);margin:-4px 0 8px;}
+.navbtn.tour{background:#2a3050;color:#4a9eff;}
+.navbtn.tour.on{background:#4a9eff33;}
+.card-btn.tour.on{background:#4a9eff;color:#fff;}
+#tourBtn{margin-left:auto;background:#2a3050;color:var(--accent);border:none;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}
+#proxHead{padding:10px 12px 6px;display:flex;align-items:center;gap:8px;}
+#proxTitle{flex:1;font-size:13px;font-weight:700;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#proxClose{background:var(--border);border:none;color:var(--txt2);border-radius:8px;padding:5px 9px;cursor:pointer;}
+#proxRadius{display:flex;gap:6px;padding:0 12px 8px;}
+.rbtn{flex:1;background:var(--card);border:1px solid var(--border);color:var(--txt2);border-radius:8px;padding:5px 0;font-size:12px;font-weight:600;cursor:pointer;}
+.rbtn.on{border-color:var(--accent);color:var(--accent);}
+#proxList{overflow-y:auto;padding:0 8px 10px;}
+.prow{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--border);cursor:pointer;font-size:12px;}
+.prow .pn{flex:1;min-width:0;}
+.prow .pn b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.prow .pn small{color:var(--txt2);font-size:10px;}
+.prow .pd{color:var(--accent);font-weight:700;text-align:right;white-space:nowrap;}
+.prow .pd small{display:block;color:var(--txt2);font-weight:400;font-size:10px;}
+.prow.closed{opacity:.5;}
+#proxEmpty{padding:16px;text-align:center;color:var(--txt2);font-size:12px;}
+
+#locBar{padding:5px 12px;background:var(--bg);border-top:1px solid var(--border);font-size:11px;color:var(--txt2);flex-shrink:0;display:flex;align-items:center;gap:6px;}
+#locBtn,#aroundBtn{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;}
+#aroundBtn{background:#2a3050;display:none;}
+#locStatus{flex:1;}
+#noResult{text-align:center;padding:40px 20px;color:var(--txt2);display:none;}
+/* SMARTPHONE */
+#header{padding-top:calc(10px + env(safe-area-inset-top));}
+#locBar{padding-bottom:calc(6px + env(safe-area-inset-bottom));}
+#locBtn.on{background:#2e7d32;}
+.recenter{background:#1a1d27;color:#fff;border:1px solid #2a3050;border-radius:8px;width:36px;height:36px;font-size:18px;cursor:pointer;box-shadow:0 1px 5px #0008;}
+.tchk{width:26px;height:26px;border-radius:50%;border:2px solid #3a4470;background:transparent;color:#fff;font-weight:800;font-size:13px;cursor:pointer;flex-shrink:0;}
+.trow.done .tchk{background:#66bb6a;border-color:#66bb6a;}
+.trow.done .tnum{background:#555;}
+.trow.done .pn{opacity:.45;text-decoration:line-through;}
+.tnumIcon.done{background:#66bb6a;}
+#tourPanel{max-height:64%;}
+#tourTools,#tourLinks{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;}
+#tourTools::-webkit-scrollbar,#tourLinks::-webkit-scrollbar{display:none;}
+#tourTools>*{flex-shrink:0;}
+#tourHead,#tourTools,#tourLinks{flex-shrink:0;}
+#tourList{flex:1 1 auto;min-height:0;}
+#tourLinks a{flex:0 0 auto;min-width:0;white-space:nowrap;padding:8px 10px;}
+#tourLinks a.next{background:#2e7d32;flex:0 0 auto;max-width:62vw;overflow:hidden;text-overflow:ellipsis;}
+#tourLinks a.waze{background:#00c0f3;}
+#tourTools .on{border-color:#66bb6a;color:#66bb6a;}
+#tourTools button:disabled{opacity:.5;}
+#toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);background:#22263a;border:1px solid #4a9eff;color:#e8eaf0;padding:8px 14px;border-radius:20px;font-size:12px;font-weight:600;z-index:3000;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center;}
+#toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <h1>🗺 Aires de Jeux &amp; Sportives — Strasbourg</h1>
+    <div class="sub">EVN · <span id="cptSites">0</span> sites affichés · Ville et Eurométropole · GPS + contrôles T4 au 29/11/2026</div>
+  </div>
+  <div id="searchbar">
+    <input id="searchInput" type="text" placeholder="Nom, ID, adresse, quartier…" autocomplete="off" autocorrect="off" spellcheck="false">
+    <select id="secSel" title="Secteur">
+      <option value="">Secteur</option><option>FBN</option><option>FBS</option><option>CVN</option><option>CVS</option>
+    </select>
+    <select id="stSel" title="Contrôle T4">
+      <option value="">T4</option><option value="afaire">À faire</option><option value="fait">Fait</option><option value="sans">Pas de ctrl T4</option><option value="ferme">Fermés</option>
+    </select>
+    <button class="sbtn" id="sortBtn" onclick="toggleSort()">A-Z</button>
+    <button class="sbtn" onclick="clearSearch()">✕</button>
+  </div>
+  <div id="filters"></div>
+  <div id="tabs">
+    <div class="tab" id="tabList" onclick="showTab('list')">📋 Liste</div>
+    <div class="tab active" id="tabMap" onclick="showTab('map')">🗺 Carte</div>
+  </div>
+  <div id="main">
+    <div id="mapView"><div id="map"></div><div id="legend"></div></div>
+    <div id="listView">
+      <div id="siteList"></div>
+      <div id="noResult">🔍<br>Aucun site trouvé</div>
+    </div>
+    <div id="tourPanel">
+      <div id="tourHead"><div id="tourTitle"></div><button id="proxClose" onclick="closeTour()">✕</button></div>
+      <div id="tourTools"></div>
+      <div id="tourLinks"></div>
+      <div id="tourList"></div>
+    </div>
+    <div id="proxPanel">
+      <div id="proxHead"><div id="proxTitle"></div><button id="proxClose" onclick="closeProx()">✕</button></div>
+      <div id="proxRadius"></div>
+      <div id="proxList"></div>
+    </div>
+  </div>
+  <div id="locBar">
+    <button id="locBtn" onclick="geolocate()">📍 Me localiser</button>
+    <button id="aroundBtn" onclick="proxFromMe()">📏 Autour de moi</button>
+    <span id="locStatus">Localisation inactive</span>
+    <button id="tourBtn" onclick="openTour()">🧭 Tournée (0)</button>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+// Données : feuille GPS + Base Sites du Plannificateur (champs : id, n nom, a adresse, q quartier, la/lo GPS,
+// s service, t A=aire de jeux / T=terrain sportif, sec secteur, ne nb équipements, sol, hc hauteur de chute, f fermé)
+const SITES = [{"id":"S001","n":"ACADEMIE Ecole Maternelle","a":"6, rue de l'Académie","q":"Bourse - Krutenau","la":48.578529,"lo":7.791181,"s":"PEE","t":"A","sec":"CVS","ne":2,"sol":"Copeaux de bois","hc":0.6,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 F 19/01","T2 A 06/04","T3 F 23/07","T4 F 23/11"]},{"id":"S002","n":"ALLENDE SALVADOR","a":"Impasse de la Lune","q":"Bourse - Krutenau","la":48.578708,"lo":7.763091,"s":"EVN","t":"A","sec":"CVS","ne":2,"sol":"Sol stabilisé","hc":0.1,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 19/01","T2 A 06/04","T3 F 16/07","T4 F 30/10"]},{"id":"S003","n":"ALLENDE SALVADOR FITNESS","a":"Impasse de la Lune","q":"Bourse - Krutenau","la":48.578761,"lo":7.760391,"s":"SPT","t":"A","sec":"CVS","ne":2,"sol":"Sol stabilisé","k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 28/01","T2 A 20/04","T3 F 16/07","T4 F 30/10"]},{"id":"S004","n":"ALLENDE SALVADOR SPORT","a":"Impasse de la Lune","q":"Bourse - Krutenau","la":48.578708,"lo":7.763091,"s":"SPT","t":"T","sec":"CVS","ne":3,"sol":"Sol stabilisé","k":"sans","h":["T1 F 28/01","T2 A 20/04"]},{"id":"S005","n":"AMELIE DE BERCKHEIM","a":"Rue Amélie de Berckheim","q":"Robertsau","la":48.601622,"lo":7.785816,"s":"EVN","t":"A","sec":"FBN","ne":6,"sol":"Sable","hc":1.4,"k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 04/08","T4 F 29/10"]},{"id":"S006","n":"AMELIE DE BERCKHEIM FITNESS","a":"Rue Amélie de Berckheim","q":"Robertsau","la":48.602041,"lo":7.786015,"s":"SPT","t":"A","sec":"FBN","ne":2,"sol":"Sol stabilisé","k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 04/08","T4 F 29/10"]},{"id":"S007","n":"AMPERE Ecole Maternelle","a":"39, rue de Wattwiller","q":"Neudorf","la":48.561035,"lo":7.785419,"s":"PEE","t":"A","sec":"CVS","ne":3,"sol":"Sol synthétique","hc":1.55,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 F 28/01","T2 F 17/04","T3 A 01/07","T4 F 20/11"]},{"id":"S008","n":"ARBORETUM","a":"François (rue du Docteur)","q":"Robertsau","la":48.609771,"lo":7.781925,"s":"EVN","t":"A","sec":"FBN","ne":5,"sol":"Sol synthétique","hc":1.5,"k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 06/08","T4 F 29/10"]},{"id":"S009","n":"ARIANE Ecole Maternelle","a":"3, rue Roland Garros","q":"Neuhof","la":48.552788,"lo":7.770629,"s":"PEE","t":"A","sec":"CVN","ne":5,"sol":"Sol synthétique","hc":1.5,"k":"fait","ty":"Fonctionnel","dc":"18/11","dt":"19/11","h":["T1 A 02/02","T2 F 27/04","T3 F 17/07","T4 F 18/11"]},{"id":"S010","n":"ARNOLD","a":"Place Arnold","q":"Conseil des XV","la":48.584852,"lo":7.769385,"s":"EVN","t":"A","sec":"CVN","ne":3,"sol":"Sol synthétique","hc":1.2,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"12/11","h":["T1 A 09/02","T2 F 13/05","T3 F 14/08","T4 F 30/10"]},{"id":"S011","n":"ARNOLD SPORT","a":"Place Arnold","q":"Conseil des XV","la":48.584908,"lo":7.768569,"s":"SPT","t":"A","sec":"CVN","ne":1,"sol":"Béton","k":"sans","h":["T1 A 09/02"]},{"id":"S012","n":"AUBEPINE","a":"Aubépine (rue de l')","q":"Robertsau","la":48.607658,"lo":7.770541,"s":"EVN","t":"A","sec":"FBN","ne":2,"sol":"Copeaux de bois","hc":2.0,"k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 05/08","T4 F 29/10"]},{"id":"S013","n":"AURIOL I","a":"Auriol (rue jacqueline Auriol","q":"Neuhof","la":48.545936,"lo":7.771861,"s":"EVN","t":"A","sec":"FBS","ne":1,"sol":"Sol synthétique","hc":1.95,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 A 02/02","T2 F 27/04","T3 F 17/07","T4 F 23/11"]},{"id":"S014","n":"AURIOL II","a":"Auriol (rue jacqueline Auriol","q":"Neuhof","la":48.547119,"lo":7.770745,"s":"EVN","t":"A","sec":"FBS","ne":5,"sol":"Sol synthétique","hc":1.37,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 A 02/02","T2 F 27/04","T3 F 17/07","T4 F 23/11"]},{"id":"S015","n":"BAGGERSEE","a":"Rue du Baggersee","q":"Meinau","la":48.544043,"lo":7.75316,"s":"PS","t":"A","sec":"FBS","ne":6,"sol":"Sol synthétique","hc":2.73,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","pm":"Nov","h":["T1 A 25/02","T2 F 18/05","T3 F 12/08","T4 F 17/11"]},{"id":"S016","n":"BAGGERSEE FITNESS","a":"Plan d'eau du Baggersee","q":"Meinau","la":48.544043,"lo":7.75316,"s":"SPT","t":"A","sec":"FBS","ne":2,"sol":"Sol stabilisé","k":"sans","h":["T1 F 25/02","T2 F 18/05","T3 F 12/08"]},{"id":"S017","n":"BAGGERSEE PARCOURS","a":"Foret d'Illkirch","q":"Meinau","la":48.541717,"lo":7.750531,"s":"SPT","t":"A","sec":"FBS","ne":25,"sol":"Gazon naturel","f":1,"k":"ferme","h":["T1 fermé","T2 fermé","T3 fermé","T4 fermé"]},{"id":"S018","n":"BÂLE JE","a":"138, rue de Bâle","q":"Neudorf","la":48.564716,"lo":7.768138,"s":"PEM","t":"A","sec":"CVS","ne":5,"sol":"Sol synthétique","hc":1.0,"f":1,"k":"ferme","pm":"Janv, Avr, Juil","h":["T1 fermé","T2 fermé","T3 fermé","T4 fermé"]},{"id":"S019","n":"BALTHAZAR MA","a":"11, place Flaubert","q":"Hautepierre","la":48.595516,"lo":7.700472,"s":"PEA","t":"A","sec":"FBN","ne":6,"sol":"Sol synthétique","hc":1.0,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 22/06","T3 F 14/09"]},{"id":"S020","n":"BARTISCHGUT","a":"Rhône (rue du)","q":"Meinau","la":48.549556,"lo":7.737513,"s":"EVN","t":"A","sec":"FBS","ne":5,"sol":"Sol synthétique","hc":2.3,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 F 25/02","T2 A 26/05","T3 F 12/08","T4 F 23/11"]},{"id":"S021","n":"BARTISCHGUT SPORT","a":"Rue du Rhône / Parc du Bartischgut","q":"Meinau","la":48.549556,"lo":7.737513,"s":"SPT","t":"T","sec":"FBS","ne":1,"sol":"Dallage","k":"sans","h":["T2 A 26/05"]},{"id":"S022","n":"BELIN MA","a":"10,rue de Genève","q":"Bourse - Krutenau","la":48.577033,"lo":7.756501,"s":"PEA","t":"A","sec":"CVS","ne":3,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"23/10","dt":"05/11","h":["T1 F 28/01","T2 A 26/05","T3 F 16/07","T4 F 23/10"]},{"id":"S023","n":"BERGERIE CSC","a":"Rue du Rieth (Parc de la Bergerie)","q":"Cronenbourg","la":48.601162,"lo":7.717128,"s":"EVN","t":"A","sec":"FBN","ne":5,"sol":"Copeaux de bois","hc":3.0,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 11/06","T3 F 11/09"]},{"id":"S024","n":"BERGERIE EST SPORT","a":"Rue du Rieth / Parc de la Bergerie","q":"Elsau","la":48.601162,"lo":7.717128,"s":"SPT","t":"T","sec":"FBN","ne":6,"sol":"Enrobé","k":"sans","h":["T1 A 16/02","T2 F 19/06"]},{"id":"S025","n":"BERGERIE FITNESS","a":"Rue du Rieth / Parc de la Bergerie","q":"Elsau","la":48.601162,"lo":7.717128,"s":"SPT","t":"A","sec":"FBN","ne":13,"sol":"Béton","hc":1.33,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 11/06","T3 F 11/09"]},{"id":"S026","n":"BERGERIE SUD","a":"Rue du Rieth (Parc de la Bergerie)","q":"Cronenbourg","la":48.601162,"lo":7.717128,"s":"EVN","t":"A","sec":"FBN","ne":4,"sol":"Sable","k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 11/06","T3 F 11/09"]},{"id":"S027","n":"BERGERIE TALUS","a":"Rue du Rieth (Parc de la Bergerie)","q":"Cronenbourg","la":48.601162,"lo":7.717128,"s":"EVN","t":"A","sec":"FBN","ne":1,"sol":"Sol synthétique","k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 11/06","T3 F 11/09"]},{"id":"S028","n":"BOCAGE","a":"Bocage (place du)","q":"Wacken","la":48.59693,"lo":7.76615,"s":"EVN","t":"A","sec":"FBN","ne":4,"sol":"Sol synthétique","hc":1.45,"k":"fait","ty":"Annuel","dc":"12/11","dt":"12/11","h":["T1 F 16/02","T2 F 12/05","T3 F 14/08","T4 A 12/11"]},{"id":"S029","n":"BOCAGE SPORT","a":"Bocage (place du)","q":"Wacken","la":48.597137,"lo":7.766047,"s":"SPT","t":"T","sec":"FBN","ne":1,"sol":"Dallage","k":"fait","ty":"Annuel","dc":"12/11","dt":"12/11","h":["T4 A 12/11"]},{"id":"S030","n":"BOECKLIN MA","a":"84, rue Boecklin","q":"Robertsau","la":48.602067,"lo":7.782988,"s":"PEA","t":"A","sec":"FBN","ne":1,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"21/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 04/08","T4 F 21/10"]},{"id":"S031","n":"BOIS DE ROSE","a":"Bois de Rose (place du)","q":"Neudorf","la":48.571138,"lo":7.750754,"s":"EVN","t":"A","sec":"CVS","ne":4,"sol":"Sol synthétique","hc":1.8,"k":"fait","ty":"Annuel","dc":"22/10","dt":"27/10","h":["T1 F 30/01","T2 F 30/04","T3 F 28/07","T4 A 22/10"]},{"id":"S032","n":"BOIS DE ROSE SPORT","a":"Bois de Rose (place du)","q":"Neudorf","la":48.571138,"lo":7.750754,"s":"SPT","t":"T","sec":"CVS","ne":3,"sol":"Pavage","k":"fait","ty":"Annuel","dc":"22/10","dt":"27/10","h":["T4 A 22/10"]},{"id":"S033","n":"BRANLY Ecole Maternelle","a":"7, rue de l'Abbé Wetterlé","q":"Contades","la":48.614062,"lo":7.772736,"s":"PEE","t":"A","sec":"CVN","ne":8,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"22/10","dt":"05/11","h":["T1 A 09/02","T2 F 12/05","T3 F 25/08","T4 F 22/10"]},{"id":"S034","n":"BREITLACH","a":"Goldschmidt (allée David),","q":"Stockfeld","la":48.527517,"lo":7.775997,"s":"EVN","t":"A","sec":"FBS","ne":4,"sol":"Sol synthétique","hc":2.5,"k":"fait","ty":"Fonctionnel","dc":"19/11","dt":"27/11","h":["T1 A 02/02","T2 F 27/04","T3 F 17/07","T4 F 19/11"]},{"id":"S035","n":"BRIGITTE Ecole Maternelle","a":"17, rue Gioberti","q":"Hautepierre","la":48.59126,"lo":7.699241,"s":"PEE","t":"A","sec":"FBN","ne":5,"sol":"Sol synthétique","hc":0.9,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 22/06","T3 F 15/09"]},{"id":"S036","n":"BRUCKHOF","a":"Quai du Bruckhof","q":"Neudorf","la":48.56818,"lo":7.775904,"s":"EVN","t":"A","sec":"CVS","ne":4,"sol":"Copeaux de bois","hc":0.9,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 F 20/01","T2 F 27/04","T3 A 01/07","T4 F 20/11"]},{"id":"S037","n":"BRUCKHOF 2","a":"Quai du Bruckhof","q":"Neudorf","la":48.56818,"lo":7.775904,"s":"EVN","t":"A","sec":"CVS","ne":2,"sol":"Copeaux de bois","hc":1.8,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 F 20/01","T2 F 27/04","T3 A 01/07","T4 F 20/11"]},{"id":"S038","n":"BRULIG","a":"Berge de l'Ill - Brulig (quai du)","q":"Montagne verte","la":48.57205,"lo":7.72255,"s":"EVN","t":"A","sec":"FBS","ne":4,"sol":"Sol stabilisé","hc":1.2,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 20/03","T2 F 05/06","T3 A 14/09"]},{"id":"S039","n":"CAMILLE CLAUS Ecole Maternelle","a":"9, rue Gerlinde","q":"Koenigshoffen","la":48.581222,"lo":7.712825,"s":"PEE","t":"A","sec":"FBN","ne":4,"sol":"Sol synthétique","hc":1.18,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 31/03","T2 F 10/06","T3 A 15/09"]},{"id":"S040","n":"CANARDIERE Ecole Elementaire","a":"12, avenue de Normandie","q":"Meinau","la":48.54767,"lo":7.751436,"s":"PEE","t":"A","sec":"FBS","ne":6,"sol":"Copeaux de bois","hc":2.5,"k":"fait","ty":"Fonctionnel","dc":"18/11","dt":"19/11","h":["T1 F 17/02","T2 A 14/04","T3 F 12/08","T4 F 18/11"]},{"id":"S041","n":"CANARDIERE Ecole Maternelle","a":"12, avenue de Normandie","q":"Meinau","la":48.549413,"lo":7.752917,"s":"PEE","t":"A","sec":"FBS","ne":7,"sol":"Copeaux de bois","hc":2.0,"k":"fait","ty":"Fonctionnel","dc":"18/11","dt":"19/11","h":["T1 F 17/02","T2 A 14/04","T3 F 12/08","T4 F 18/11"]},{"id":"S042","n":"CANARDIERE JE","a":"55, rue de la Canardière","q":"Meinau","la":48.547776,"lo":7.750515,"s":"PEM","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","hc":1.15,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 18/02","T2 A 14/04","T3 F 12/08","T4 F 17/11"]},{"id":"S043","n":"CANARDIERE MA","a":"55, rue de la Canardière","q":"Meinau","la":48.548219,"lo":7.751196,"s":"PEA","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","hc":1.1,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 18/02","T2 A 14/04","T3 F 12/08","T4 F 17/11"]},{"id":"S044","n":"CANONNIERS","a":"Neuhof (route du)","q":"Neuhof","la":48.551286,"lo":7.766003,"s":"EVN","t":"A","sec":"FBS","ne":11,"sol":"Sol synthétique","hc":2.5,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 F 28/01","T2 F 30/04","T3 A 01/07","T4 F 23/11"]},{"id":"S045","n":"CANONNIERS Ecole Maternelle","a":"5, rue Gribeauval","q":"Neuhof","la":48.554848,"lo":7.765582,"s":"PEE","t":"A","sec":"FBS","ne":4,"sol":"Sol synthétique","hc":0.96,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 F 30/01","T2 F 30/04","T3 A 01/07","T4 F 23/11"]},{"id":"S046","n":"CATHERINE Ecole Maternelle","a":"25, place Flaubert","q":"Hautepierre","la":48.593892,"lo":7.718207,"s":"PEE","t":"A","sec":"FBN","ne":3,"sol":"Copeaux de bois","hc":2.09,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 23/06","T3 F 14/09"]},{"id":"S047","n":"CATHERINE GRIMM","a":"Rue Marguerite Yourcenar","q":"Hautepierre","la":48.595705,"lo":7.702479,"s":"EVN","t":"A","sec":"FBN","ne":7,"sol":"Sable","hc":2.4,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 18/06","T3 F 14/09"]},{"id":"S048","n":"CATHERINE SINDBAD","a":"Rue Marguerite Yourcenar","q":"Hautepierre","la":48.595139,"lo":7.703164,"s":"EVN","t":"A","sec":"FBN","ne":9,"sol":"Copeaux de bois","hc":2.4,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 18/06","T3 F 14/09"]},{"id":"S049","n":"CEDRES","a":"Rue des Borens","q":"Cronenbourg","la":48.587625,"lo":7.719993,"s":"EVN","t":"A","sec":"FBN","ne":12,"sol":"Sol synthétique","hc":1.2,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 24/02","T2 F 11/06","T3 F 11/09"]},{"id":"S050","n":"CENTRE ADMINISTRATIF","a":"Etoile (place de l')","q":"Neudorf","la":48.574593,"lo":7.749809,"s":"EVN","t":"A","sec":"CVS","ne":7,"sol":"Sable","hc":0.96,"k":"fait","ty":"Annuel","dc":"02/11","dt":"05/11","h":["T1 F 30/01","T2 F 30/04","T3 F 23/07","T4 A 02/11"]},{"id":"S051","n":"CHALAMPE","a":"Chalampé (rue de)","q":"Neudorf","la":48.567236,"lo":7.764587,"s":"EVN","t":"A","sec":"CVS","ne":5,"sol":"Copeaux de bois","hc":1.0,"k":"sans","h":["T1 F 28/01","T2 F 28/04","T3 F 20/07"]},{"id":"S052","n":"CHALAMPE SPORT","a":"Rue Staedel","q":"Neudorf","la":48.567236,"lo":7.764587,"s":"SPT","t":"T","sec":"FBS","ne":1,"sol":"Sol stabilisé","k":"sans"},{"id":"S053","n":"CHARLES PIERRE PARCOURS","a":"Rue des Borens / Rue Pierre Nuss","q":"Cronenbourg","la":48.589576,"lo":7.725212,"s":"SPT","t":"A","sec":"FBN","ne":7,"sol":"Gazon naturel","k":"sans","h":["T1 A 24/02"]},{"id":"S054","n":"CHARLES PIERRE SPORT","a":"Rue des Borens / Square des Cèdres","q":"Cronenbourg","la":48.587568,"lo":7.720458,"s":"SPT","t":"T","sec":"FBN","ne":4,"sol":"Sol stabilisé","k":"sans","h":["T1 A 24/02","T2 F 16/06"]},{"id":"S055","n":"CITADELLE CENTRE","a":"Alpes (quai des)","q":"Esplanade","la":48.574551,"lo":7.767122,"s":"EVN","t":"A","sec":"CVS","ne":7,"sol":"Copeaux de bois","hc":2.0,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 19/01","T2 A 04/05","T3 F 21/07","T4 F 30/10"]},{"id":"S056","n":"CITADELLE CENTRE SPORT","a":"Quai des Alpes / Parc de la Citadelle","q":"Esplanade","la":48.574702,"lo":7.774337,"s":"SPT","t":"T","sec":"CVS","ne":1,"sol":"Enrobé","k":"sans","h":["T1 F 28/01","T2 A 06/04"]},{"id":"S057","n":"CITADELLE EST 01","a":"Belges (quai des)","q":"Esplanade","la":48.577254,"lo":7.779804,"s":"EVN","t":"A","sec":"CVS","ne":5,"sol":"Sol stabilisé","hc":1.6,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 19/01","T2 A 04/05","T3 F 21/07","T4 F 30/10"]},{"id":"S058","n":"CITADELLE EST 02","a":"Belges (quai des)","q":"Esplanade","la":48.57628,"lo":7.77705,"s":"EVN","t":"A","sec":"CVS","ne":5,"sol":"Copeaux de bois","hc":1.6,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"12/11","h":["T1 F 19/01","T2 A 06/04","T3 F 21/07","T4 F 30/10"]},{"id":"S059","n":"CITADELLE EST SPORT","a":"Quai des Alpes / Parc de la Citadelle","q":"Esplanade","la":48.577254,"lo":7.779804,"s":"SPT","t":"T","sec":"CVS","ne":2,"sol":"Pavage","k":"sans","h":["T1 F 28/01","T2 A 06/04"]},{"id":"S060","n":"CITADELLE FITNESS","a":"Quai des Alpes / Parc de la Citadelle","q":"Esplanade","la":48.577254,"lo":7.779804,"s":"SPT","t":"A","sec":"CVS","ne":11,"sol":"Sol synthétique","hc":0.6,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 28/01","T2 A 06/04","T3 F 21/07","T4 F 30/10"]},{"id":"S061","n":"CITADELLE SUD FLORENCE ARTHAUD","a":"Quai Florence Arthaud","q":"Citadelle","la":48.57231,"lo":7.78191,"s":"EVN","t":"A","sec":"CVS","ne":2,"sol":"Copeaux de bois","hc":0.6,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 20/01","T2 F 27/04","T3 A 01/07","T4 F 30/10"]},{"id":"S062","n":"COEURDEVEY","a":"Rue Edouard Coeurdevey","q":"Neuhof","la":48.543383,"lo":7.775638,"s":"EVN","t":"A","sec":"FBS","ne":2,"sol":"Copeaux de bois","hc":2.52,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 F 28/01","T2 F 27/04","T3 A 06/07","T4 F 23/11"]},{"id":"S063","n":"COEURDEVEY SPORT","a":"Rue Edouard Coeurdevey","q":"Neuhof","la":48.543191,"lo":7.775473,"s":"SPT","t":"T","sec":"FBS","ne":1,"sol":"Sol stabilisé","k":"sans","h":["T3 A 06/07"]},{"id":"S064","n":"COLOMBES","a":"Colombes (place des),","q":"Stockfeld","la":48.530941,"lo":7.769946,"s":"EVN","t":"A","sec":"FBS","ne":13,"sol":"Copeaux de bois","hc":2.5,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 A 02/02","T2 F 27/04","T3 F 17/07","T4 F 23/11"]},{"id":"S065","n":"COLOMBES FITNESS","a":"Place des Colombes","q":"Stockfeld","la":48.530586,"lo":7.769478,"s":"SPT","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 A 02/02","T2 F 27/04","T3 F 17/07","T4 F 23/11"]},{"id":"S066","n":"COLOMBES SPORT","a":"Place des Colombes","q":"Stockfeld","la":48.530676,"lo":7.770178,"s":"SPT","t":"T","sec":"FBS","ne":3,"sol":"Sol stabilisé","k":"sans","h":["T1 A 23/02"]},{"id":"S067","n":"CONFLUENTS FITNESS","a":"Rue de Solignac (à côté du terreain de football)","q":"Meinau","la":48.551862,"lo":7.763385,"s":"SPT","t":"A","sec":"FBS","ne":4,"sol":"Sol stabilisé","hc":0.55,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"27/11","h":["T1 F 28/01","T2 F 27/04","T3 A 06/07","T4 F 17/11"]},{"id":"S068","n":"CONSEIL DES XV Ecole Maternelle","a":"13, rue de Rotterdam","q":"Conseil des XV","la":48.584878,"lo":7.780041,"s":"PEE","t":"A","sec":"CVN","ne":6,"sol":"Enrobé","hc":1.3,"k":"fait","ty":"Fonctionnel","dc":"22/10","dt":"05/11","h":["T1 A 09/02","T2 F 13/05","T3 F 14/08","T4 F 22/10"]},{"id":"S069","n":"CONTADES ARQUEBUSIERS","a":"Rue des Arquebusiers","q":"Contades","la":48.590468,"lo":7.759008,"s":"EVN","t":"A","sec":"CVN","ne":8,"sol":"Sol stabilisé","hc":2.04,"k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 A 25/02","T2 F 12/05","T3 F 14/08","T4 F 29/10"]},{"id":"S070","n":"CONTADES FITNESS","a":"Boulevard Ganbetta","q":"Contades","la":48.589954,"lo":7.759088,"s":"SPT","t":"A","sec":"CVN","ne":3,"sol":"Sol stabilisé","k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 A 23/02","T2 F 12/05","T3 F 14/08","T4 F 29/10"]},{"id":"S071","n":"CONTADES GAMBETTA","a":"Boulevard Gambetta","q":"Contades","la":48.592208,"lo":7.75815,"s":"EVN","t":"A","sec":"CVN","ne":6,"sol":"Copeaux de bois","hc":2.76,"k":"fait","ty":"Fonctionnel","dc":"02/11","dt":"12/11","h":["T1 A 25/02","T2 F 12/05","T3 F 14/08","T4 F 02/11"]},{"id":"S072","n":"CONTADES GAMBETTA SPORT","a":"Boulevard Gambetta / Parc des Contades","q":"Contades","la":48.591763,"lo":7.758691,"s":"SPT","t":"T","sec":"CVN","ne":1,"sol":"Pavage","k":"sans","h":["T1 A 23/02"]},{"id":"S073","n":"CORPS DE GARDE","a":"Boecklin (rue)","q":"Robertsau","la":48.60338,"lo":7.782365,"s":"EVN","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":1.2,"k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 04/08","T4 F 29/10"]},{"id":"S074","n":"CORSE","a":"Rue de la Corse","q":"Meinau","la":48.545129,"lo":7.755867,"s":"EVN","t":"A","sec":"FBS","ne":5,"sol":"Sol synthétique","hc":2.08,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 17/02","T2 A 01/06","T3 F 11/08","T4 F 17/11"]},{"id":"S075","n":"COUDREUSE","a":"Coudreuse (rue de la)","q":"Montagne verte","la":48.572579,"lo":7.725725,"s":"EVN","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","hc":2.5,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 20/03","T2 F 05/06","T3 A 14/09"]},{"id":"S076","n":"COUDREUSE SPORT","a":"Rue de la Coudreuse","q":"Montagne verte","la":48.572071,"lo":7.726422,"s":"SPT","t":"T","sec":"FBS","ne":1,"sol":"Dallage","k":"sans","h":["T3 A 14/09"]},{"id":"S077","n":"CREPS FITNESS","a":"Chemin du Grossroethig","q":"Montagne verte","la":48.57286,"lo":7.707654,"s":"SPT","t":"A","sec":"FBS","ne":6,"sol":"Gazon naturel","hc":1.33,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 18/03","T2 F 05/06","T3 A 15/09"]},{"id":"S078","n":"CRONENBOURG Ecole Maternelle","a":"6, rue Neuve","q":"Cronenbourg","la":48.592734,"lo":7.720082,"s":"PEE","t":"A","sec":"FBN","ne":5,"sol":"Sol synthétique","hc":0.95,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 11/06","T3 F 16/09"]},{"id":"S079","n":"CRONENBOURG ME","a":"87, rte d'Hochfelden","q":"Cronenbourg","la":48.601226,"lo":7.722533,"s":"PEA","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":1.0,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 11/06","T3 F 11/09"]},{"id":"S080","n":"CSC NEUFELD","a":"42, rue du Neufeld","q":"Neudorf","la":48.566276,"lo":7.756417,"s":"SSJ","t":"A","sec":"CVS","ne":1,"sol":"Sol synthétique","hc":1.6,"k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T1 F 20/01","T2 F 28/04","T3 F 20/07","T4 A 19/10"]},{"id":"S081","n":"DANUBE","a":"Rue de l'Elbe","q":"Neudorf","la":48.57287,"lo":7.7688,"s":"EVN","t":"A","sec":"CVS","ne":3,"sol":"Copeaux de bois","hc":2.45,"k":"fait","ty":"Annuel","dc":"02/11","dt":"05/11","h":["T1 F 30/01","T2 F 30/04","T3 F 20/07","T4 A 02/11"]},{"id":"S082","n":"DOLLER FITNESS","a":"Rue de la Doller","q":"Cité de l'Ill","la":48.614986,"lo":7.774305,"s":"SPT","t":"A","sec":"FBN","ne":6,"sol":"Sol stabilisé","k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 A 25/02","T2 F 12/05","T3 F 25/08","T4 F 29/10"]},{"id":"S083","n":"DOLLFUS Crèche","a":"2, rue Jean Dollfus","q":"Neudorf","la":48.561234,"lo":7.762982,"s":"PEA","t":"A","sec":"CVS","ne":6,"sol":"Sol synthétique","hc":1.22,"k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T1 F 20/01","T2 F 30/04","T3 F 20/07","T4 A 19/10"]},{"id":"S084","n":"DORE G Ecole Maternelle","a":"175, route de Mittelhausbergen","q":"Cronenbourg","la":48.592278,"lo":7.724522,"s":"PEE","t":"A","sec":"FBN","ne":10,"sol":"Copeaux de bois","hc":2.2,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 10/06","T3 F 16/09"]},{"id":"S085","n":"ECREVISSE","a":"Rue du Fil","q":"Centre-Ville","la":48.586331,"lo":7.748044,"s":"EVN","t":"A","sec":"FBN","ne":1,"sol":"Copeaux de bois","k":"fait","ty":"Annuel","dc":"12/11","dt":"12/11","h":["T1 F 18/02","T2 F 13/05","T3 F 26/08","T4 A 12/11"]},{"id":"S086","n":"ELEONORE A Ecole Maternelle","a":"29, place Erasme","q":"Hautepierre","la":48.589904,"lo":7.705738,"s":"PEE","t":"A","sec":"FBN","ne":4,"sol":"Sol synthétique","hc":0.8,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 31/03","T2 A 15/06","T3 F 23/09"]},{"id":"S087","n":"ELEONORE B Ecole Maternelle","a":"4, place Montaigne","q":"Hautepierre","la":48.590064,"lo":7.703921,"s":"PEE","t":"A","sec":"FBN","ne":5,"sol":"Sol synthétique","hc":1.5,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 31/03","T2 A 23/06","T3 F 23/09"]},{"id":"S088","n":"ELISA DEROCHE","a":"Rue du Marschallhof","q":"Neuhof","la":48.544803,"lo":7.771421,"s":"EVN","t":"A","sec":"FBS","ne":5,"sol":"Copeaux de bois","hc":1.25,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 A 02/02","T2 F 27/04","T3 F 17/07","T4 F 23/11"]},{"id":"S089","n":"ELSAU CSC","a":"Grunewald (rue Mathias)","q":"Elsau","la":48.567494,"lo":7.72483,"s":"EVN","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","hc":2.3,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 A 04/02","T2 F 13/05","T3 F 19/08","T4 F 20/11"]},{"id":"S090","n":"ELSAU GRUNEWALD FITNESS","a":"Rue Mathias Grunewald","q":"Elsau","la":48.566739,"lo":7.723751,"s":"SPT","t":"T","sec":"FBS","ne":9,"sol":"Gazon","hc":1.38,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 A 23/02","T2 F 13/05","T3 F 19/08","T4 F 20/11"]},{"id":"S091","n":"ELSAU HG","a":"6, rue Mathias Grunewald","q":"Elsau","la":48.567484,"lo":7.724842,"s":"PEA","t":"A","sec":"FBS","ne":2,"sol":"Gazon naturel","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 A 04/02","T2 F 13/05","T3 F 26/08","T4 F 20/11"]},{"id":"S092","n":"ENFANTS","a":"Enfants (rue des)","q":"Cronenbourg","la":48.592288,"lo":7.720466,"s":"EVN","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":1.4,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 17/02","T2 F 11/06","T3 F 11/09"]},{"id":"S093","n":"ERCKMANN CHATRIAN","a":"280 route de Schirmeck (Parvis de l'école Erckmann C.)","q":"Montagne verte","la":48.56248,"lo":7.69827,"s":"EVN","t":"A","sec":"FBS","ne":5,"sol":"Sol synthétique","hc":3.0,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 18/03","T2 F 15/06","T3 A 19/08"]},{"id":"S094","n":"ERCKMANN CHATRIAN Ecole Maternelle","a":"280, route de Schirmeck","q":"Montagne verte","la":48.56256,"lo":7.69845,"s":"PEE","t":"A","sec":"FBS","ne":6,"sol":"Sol synthétique","hc":0.6,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 20/03","T2 F 15/06","T3 A 10/09"]},{"id":"S095","n":"ESPLANADE","a":"Place de l'Esplanade","q":"Esplanade","la":48.57691,"lo":7.773358,"s":"EVN","t":"A","sec":"CVS","ne":7,"sol":"Sol stabilisé","hc":1.65,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 19/01","T2 A 20/04","T3 F 21/07","T4 F 30/10"]},{"id":"S096","n":"ESPLANADE MA","a":"5, rue de Copenhague","q":"Esplanade","la":48.579812,"lo":7.771033,"s":"PEA","t":"A","sec":"CVS","ne":4,"sol":"Gazon naturel","hc":0.6,"k":"fait","ty":"Fonctionnel","dc":"23/10","dt":"05/11","h":["T1 F 19/01","T2 A 06/05","T3 F 31/08","T4 F 23/10"]},{"id":"S097","n":"EXES","a":"Rue Langevin","q":"Cronenbourg","la":48.60291,"lo":7.71556,"s":"EVN","t":"A","sec":"FBN","ne":5,"sol":"Sol synthétique","hc":2.55,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 fermé","T2 fermé","T3 F 16/09"]},{"id":"S098","n":"EXES SPORT","a":"Rue Langevin","q":"Cronenbourg","la":48.60291,"lo":7.7158,"s":"SPT","t":"A","sec":"FBN","ne":2,"sol":"Dallage","k":"sans","h":["T1 fermé","T2 fermé","T3 fermé"]},{"id":"S099","n":"EXTENWOERTHFELD","a":"Staedel (rue)","q":"Meinau","la":48.557251,"lo":7.754312,"s":"EVN","t":"A","sec":"FBS","ne":2,"sol":"Copeaux de bois","hc":1.3,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 18/02","T2 A 27/05","T3 F 12/08","T4 F 17/11"]},{"id":"S100","n":"FINKWILLER Ecole Maternelle","a":"1, rue de la Question","q":"Centre","la":48.578681,"lo":7.741501,"s":"PEE","t":"A","sec":"CVN","ne":3,"sol":"Sol synthétique","hc":1.55,"k":"fait","ty":"Fonctionnel","dc":"26/10","dt":"05/11","h":["T1 F 19/01","T2 A 07/05","T3 F 23/07","T4 F 26/10"]},{"id":"S101","n":"FISCHART J Ecole Maternelle","a":"8, rue de Provence","q":"Meinau","la":48.545737,"lo":7.752577,"s":"PEE","t":"A","sec":"FBS","ne":8,"sol":"Sol synthétique","hc":1.2,"k":"fait","ty":"Fonctionnel","dc":"18/11","dt":"19/11","h":["T1 F 25/02","T2 A 26/05","T3 F 19/08","T4 F 18/11"]},{"id":"S102","n":"FLANDRE HG","a":"8, rue de Flandre","q":"Conseil des XV","la":48.581408,"lo":7.774533,"s":"PEM","t":"A","sec":"CVN","ne":2,"sol":"Sol synthétique","hc":0.6,"k":"fait","ty":"Fonctionnel","dc":"22/10","dt":"05/11","h":["T1 F 19/01","T2 A 11/06","T3 F 14/08","T4 F 22/10"]},{"id":"S103","n":"FLEISCHEL GASTON","a":"rue du champ de Manœuvre","q":"Cronenbourg","la":48.602303,"lo":7.711643,"s":"EVN","t":"A","sec":"FBN","ne":6,"sol":"Gravillon roulé","hc":1.4,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 16/06","T3 F 16/09"]},{"id":"S104","n":"FORGES","a":"Forges (rue des)","q":"Bourse - Krutenau","la":48.579037,"lo":7.757372,"s":"EVN","t":"A","sec":"CVS","ne":2,"sol":"Sol synthétique","hc":1.39,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 19/01","T2 A 07/04","T3 F 16/07","T4 F 30/10"]},{"id":"S105","n":"FRANCO ALLEMANDE MPE","a":"170, av. du Rhin","q":"Neudorf","la":48.572946,"lo":7.797556,"s":"PEA","t":"A","sec":"CVS","ne":5,"sol":"Copeaux de bois","hc":2.1,"k":"sans","h":["T1 F 16/03","T2 F 05/06","T3 F 17/09"]},{"id":"S106","n":"FRESNEL 1","a":"Rue Augustin Fresnel","q":"Cronenbourg","la":48.602938,"lo":7.720844,"s":"EVN","t":"A","sec":"FBN","ne":3,"sol":"Copeaux de bois","hc":1.8,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 11/06","T3 F 11/09"]},{"id":"S107","n":"FRESNEL 2","a":"Rue Augustin Fresnel","q":"Cronenbourg","la":48.60403,"lo":7.719575,"s":"EVN","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":1.44,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 11/06","T3 F 11/09"]},{"id":"S108","n":"FRITZ JE","a":"11, rue Fritz","q":"Bourse - Krutenau","la":48.579662,"lo":7.759663,"s":"PEM","t":"A","sec":"CVS","ne":2,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"23/10","dt":"05/11","h":["T1 F 19/01","T2 A 28/04","T3 F 23/07","T4 F 23/10"]},{"id":"S109","n":"GERSTHEIM","a":"Rue de Gerstheim","q":"Neuhof","la":48.568537,"lo":7.778298,"s":"EVN","t":"A","sec":"CVS","ne":3,"sol":"Copeaux de bois","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 F 28/01","T2 F 27/04","T3 A 06/07","T4 F 20/11"]},{"id":"S110","n":"GLAUBITZ","a":"Rue des Pluviers","q":"Neuhof","la":48.544933,"lo":7.76192,"s":"EVN","t":"A","sec":"FBS","ne":4,"sol":"Copeaux de bois","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 A 03/02","T2 F 27/04","T3 F 17/07","T4 F 23/11"]},{"id":"S111","n":"GLIESBERG","a":"Berge de l'Ill - Gliesberg (chemin du)","q":"Montagne verte","la":48.568081,"lo":7.710948,"s":"EVN","t":"A","sec":"FBS","ne":1,"sol":"Sol synthétique","hc":1.6,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 18/03","T2 F 15/06","T3 A 10/09"]},{"id":"S112","n":"GLIESBERG Ecole Elementaire","a":"10, chemin du Gliesberg","q":"Montagne verte","la":48.567892,"lo":7.710208,"s":"PEE","t":"A","sec":"FBS","ne":1,"sol":"Sable","k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 18/03","T2 F 15/06","T3 A 10/09"]},{"id":"S113","n":"GLIESBERG Ecole Maternelle","a":"10, chemin du Gliesberg","q":"Montagne verte","la":48.567886,"lo":7.711328,"s":"PEE","t":"A","sec":"FBS","ne":2,"sol":"Gravillon","hc":1.71,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 18/03","T2 F 15/06","T3 A 10/09"]},{"id":"S114","n":"GRAND COURONNE","a":"Rue du Grand Couronné","q":"Meinau","la":48.570952,"lo":7.753791,"s":"EVN","t":"A","sec":"CVS","ne":2,"sol":"Copeaux de bois","hc":1.0,"k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T1 F 30/01","T2 F 30/04","T3 F 28/07","T4 A 19/10"]},{"id":"S115","n":"GRAND COURONNE SPORT","a":"Rue du Grand Couronné","q":"Meinau","la":48.570801,"lo":7.752978,"s":"SPT","t":"T","sec":"CVS","ne":1,"sol":"Sol stabilisé","k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T4 A 19/10"]},{"id":"S116","n":"GUTENBERG Ecole Maternelle","a":"32, rue de Balbronn","q":"Montagne verte","la":48.560821,"lo":7.703725,"s":"PEE","t":"A","sec":"FBS","ne":4,"sol":"Copeaux de bois","hc":1.0,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 20/03","T2 F 15/06","T3 A 10/09"]},{"id":"S117","n":"HAGUENAU","a":"Haguenau (rue et place de)","q":"Gare","la":48.592098,"lo":7.74279,"s":"EVN","t":"A","sec":"FBN","ne":6,"sol":"Gazon naturel","hc":1.0,"k":"fait","ty":"Annuel","dc":"09/11","dt":"12/11","h":["T1 F 18/02","T2 F 18/05","T3 F 25/08","T4 A 09/11"]},{"id":"S118","n":"HAGUENAU 2","a":"Haguenau (rue et place de)","q":"Centre-Ville","la":48.59219,"lo":7.74278,"s":"EVN","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Annuel","dc":"09/11","dt":"12/11","h":["T1 F 18/02","T2 F 18/05","T3 F 25/08","T4 A 09/11"]},{"id":"S119","n":"HAGUENAU SPORT","a":"Place de Haguenau","q":"Gare","la":48.59208,"lo":7.74337,"s":"SPT","t":"T","sec":"FBN","ne":2,"sol":"Sol stabilisé","k":"fait","ty":"Annuel","dc":"09/11","dt":"12/11","h":["T4 A 09/11"]},{"id":"S120","n":"HALLES FITNESS","a":"Quai Kleber (Berges","q":"Gare","la":48.585797,"lo":7.743521,"s":"SPT","t":"T","sec":"FBN","ne":2,"sol":"Gazon naturel","k":"fait","ty":"Annuel","dc":"09/11","dt":"12/11","h":["T1 F 18/02","T2 F 18/05","T3 F 26/08","T4 A 09/11"]},{"id":"S121","n":"HANS ARP","a":"Berge de l'Ill - Stade - Collège. Hans Arp","q":"Elsau","la":48.569698,"lo":7.723195,"s":"EVN","t":"A","sec":"FBS","ne":3,"sol":"Sol stabilisé","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 A 24/02","T2 F 13/05","T3 F 19/08","T4 F 20/11"]},{"id":"S122","n":"HARDT Centre Nautique","a":"Rue du 23 Novembre Illkirch","q":"Ostwald","la":48.531583,"lo":7.708745,"s":"PS","t":"A","sec":"FBS","ne":2,"sol":"Sol synthétique","hc":0.9,"f":1,"k":"ferme","h":["T1 A 04/02","T2 F 11/06","T3 F 23/09","T4 fermé"]},{"id":"S123","n":"HASEK JAROSLAV","a":"Giraudoux (rue Jean)","q":"Poteries","la":48.587318,"lo":7.702434,"s":"EVN","t":"A","sec":"FBN","ne":10,"sol":"Sol synthétique","hc":2.46,"k":"sans","h":["T1 F 31/03","T2 F 15/06","T3 F 15/09"]},{"id":"S124","n":"HASEK JAROSLAV SPORT","a":"Rue Jean Giraudoux / Square Jaroslav Hasek","q":"Poteries","la":48.587318,"lo":7.702434,"s":"SPT","t":"T","sec":"FBN","ne":2,"sol":"Enrobé","k":"sans"},{"id":"S125","n":"HAUTEFORT","a":"Rue de Hautefort","q":"Neuhof","la":48.549627,"lo":7.7675,"s":"EVN","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"24/11","dt":"27/11","h":["T1 A 02/02","T2 F 27/04","T3 F 17/07","T4 F 24/11"]},{"id":"S126","n":"HAUTEPIERRE Crèche","a":"21-23, rue Gioberti","q":"Hautepierre","la":48.591671,"lo":7.699487,"s":"PEA","t":"A","sec":"FBN","ne":9,"sol":"Gazon naturel","hc":1.0,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 15/06","T3 F 15/09"]},{"id":"S127","n":"HELBLING","a":"Place Hebling","q":"Neudorf","la":48.573665,"lo":7.760922,"s":"EVN","t":"A","sec":"CVS","ne":6,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Annuel","dc":"22/10","dt":"27/10","h":["T1 F 30/01","T2 F 30/04","T3 F 21/07","T4 A 22/10"]},{"id":"S128","n":"HENRI WILL","a":"Place Henri Will","q":"Neudorf","la":48.561685,"lo":7.759364,"s":"EVN","t":"A","sec":"CVS","ne":5,"sol":"Copeaux de bois","hc":1.0,"k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T1 F 28/01","T2 F 30/04","T3 F 20/07","T4 A 19/10"]},{"id":"S129","n":"HENRI WILL FITNESS","a":"Place Henri Will","q":"Neudorf","la":48.56156,"lo":7.760649,"s":"SPT","t":"T","sec":"CVS","ne":5,"sol":"Sol stabilisé","hc":1.33,"k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T1 F 28/01","T2 F 30/04","T3 F 20/07","T4 A 19/10"]},{"id":"S130","n":"HENRI WILL SPORT","a":"Place Henri Will","q":"Neudorf","la":48.561605,"lo":7.759839,"s":"SPT","t":"T","sec":"CVS","ne":1,"sol":"Sol stabilisé","k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T4 A 19/10"]},{"id":"S131","n":"HEYRITZ","a":"Chemin du Heyritz","q":"Neudorf","la":48.572746,"lo":7.745591,"s":"EVN","t":"A","sec":"CVS","ne":13,"sol":"Copeaux de bois","hc":1.0,"k":"fait","ty":"Annuel","dc":"22/10","dt":"27/10","h":["T1 F 30/01","T2 F 30/04","T3 F 23/07","T4 A 22/10"]},{"id":"S132","n":"HEYRITZ 2 FITNESS","a":"Parc du Heyritz","q":"Neudorf","la":48.572863,"lo":7.742698,"s":"SPT","t":"T","sec":"CVS","ne":1,"sol":"Sol stabilisé","k":"fait","ty":"Annuel","dc":"22/10","dt":"27/10","h":["T1 F 30/01","T2 F 30/04","T3 F 23/07","T4 A 22/10"]},{"id":"S133","n":"HEYRITZ FITNESS","a":"Parc du Heyritz","q":"Neudorf","la":48.57306,"lo":7.742836,"s":"SPT","t":"T","sec":"CVS","ne":6,"sol":"Sol stabilisé","k":"fait","ty":"Annuel","dc":"22/10","dt":"27/10","h":["T1 F 30/01","T2 F 30/04","T3 F 23/07","T4 A 22/10"]},{"id":"S134","n":"HEYRITZ SPORT","a":"Parc du Heyritz","q":"Neudorf","la":48.57288,"lo":7.745862,"s":"SPT","t":"T","sec":"CVS","ne":2,"sol":"Pavage","k":"fait","ty":"Annuel","dc":"22/10","dt":"27/10","h":["T4 A 22/10"]},{"id":"S135","n":"HILSZ","a":"Rue de l'Indre","q":"Neuhof","la":48.551225,"lo":7.76835,"s":"EVN","t":"A","sec":"FBS","ne":4,"sol":"Sol synthétique","hc":2.4,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 A 03/02","T2 F 27/04","T3 F 17/07","T4 F 17/11"]},{"id":"S136","n":"HIPPODROME Anguille","a":"Jardin des 2 rives","q":"Port du Rhin","la":48.571968,"lo":7.795118,"s":"EVN","t":"A","sec":"CVS","ne":2,"sol":"Copeaux de bois","hc":1.0,"k":"sans","h":["T1 F 16/03","T2 F 05/06","T3 F 10/09"]},{"id":"S137","n":"HIPPODROME Brochet","a":"Jardin des 2 rives","q":"Port du Rhin","la":48.570404,"lo":7.796939,"s":"EVN","t":"A","sec":"CVS","ne":2,"sol":"Copeaux de bois","hc":1.0,"k":"sans","h":["T1 F 18/03","T2 F 05/06","T3 F 10/09"]},{"id":"S138","n":"HIPPODROME Carpe","a":"Jardin des 2 rives","q":"Port du Rhin","la":48.570948,"lo":7.796643,"s":"EVN","t":"A","sec":"CVS","ne":1,"sol":"Copeaux de bois","hc":1.0,"k":"sans","h":["T1 F 18/03","T2 F 05/06","T3 F 10/09"]},{"id":"S139","n":"HIPPODROME FITNESS","a":"Place de l'Hippodrome (Jardin des Deux Rives)","q":"Port du Rhin","la":48.570703,"lo":7.796233,"s":"SPT","t":"T","sec":"CVS","ne":6,"sol":"Sol stabilisé","k":"sans","h":["T1 F 18/03","T2 F 05/06","T3 F 10/09"]},{"id":"S140","n":"HIPPODROME Perche","a":"Jardin des 2 rives","q":"Port du Rhin","la":48.570162,"lo":7.797161,"s":"EVN","t":"A","sec":"CVS","ne":2,"sol":"Copeaux de bois","hc":1.0,"k":"sans","h":["T1 F 18/03","T2 F 05/06","T3 F 10/09"]},{"id":"S141","n":"HIPPODROME Sandre","a":"Jardin des 2 rives","q":"Port du Rhin","la":48.570617,"lo":7.796813,"s":"EVN","t":"A","sec":"CVS","ne":1,"sol":"Copeaux de bois","hc":1.0,"k":"sans","h":["T1 F 18/03","T2 F 05/06","T3 F 10/09"]},{"id":"S142","n":"HIPPODROME SPORT","a":"Place de l'Hippodrome (Jardin des Deux Rives)","q":"Port du Rhin","la":48.570287,"lo":7.796424,"s":"SPT","t":"T","sec":"CVS","ne":3,"sol":"Sol stabilisé","k":"sans","h":["T1 A 23/02"]},{"id":"S143","n":"HIRTZ Ecole Elementaire","a":"93 rte Mittelhausbergen","q":"Elsau","la":48.594169,"lo":7.71888,"s":"PEE","t":"A","sec":"FBN","ne":6,"sol":"Copeaux de bois","k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 17/02","T2 F 10/06","T3 F 16/09"]},{"id":"S144","n":"HOCHFELDEN","a":"Hochfelden (rue de)","q":"Cronenbourg","la":48.597269,"lo":7.725801,"s":"EVN","t":"A","sec":"FBN","ne":6,"sol":"Sol synthétique","hc":2.0,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 17/02","T2 F 11/06","T3 F 11/09"]},{"id":"S145","n":"HOHBERG Ecole Elementaire","a":"8, rue du Hohberg","q":"Koenigshoffen","la":48.57948,"lo":7.705163,"s":"PEE","t":"A","sec":"FBS","ne":1,"sol":"Copeaux de bois","k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 18/03","T2 F 10/06","T3 A 21/09"]},{"id":"S146","n":"HOHBERG Ecole Maternelle","a":"8, rue du Hohberg","q":"Koenigshoffen","la":48.579331,"lo":7.705189,"s":"PEE","t":"A","sec":"FBS","ne":2,"sol":"Copeaux de bois","hc":1.45,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 18/03","T2 F 10/06","T3 A 21/09"]},{"id":"S147","n":"HOHWALD","a":"Hohwald (rue du)","q":"Gare","la":48.576435,"lo":7.730219,"s":"EVN","t":"A","sec":"FBN","ne":3,"sol":"Sol stabilisé","hc":1.39,"k":"fait","ty":"Annuel","dc":"03/11","dt":"05/11","h":["T1 F 18/02","T2 F 18/05","T3 F 19/08","T4 A 03/11"]},{"id":"S148","n":"ICARE","a":"Rue de Châteauroux","q":"Neuhof","la":48.552283,"lo":7.770333,"s":"EVN","t":"A","sec":"FBS","ne":4,"sol":"Sol synthétique","hc":2.3,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 A 02/02","T2 F 27/04","T3 F 17/07","T4 F 17/11"]},{"id":"S149","n":"ICARE Ecole Maternelle","a":"3, rue Roland Garros","q":"Neuhof","la":48.552585,"lo":7.77115,"s":"PEE","t":"A","sec":"CVN","ne":7,"sol":"Sol synthétique","hc":1.45,"k":"fait","ty":"Fonctionnel","dc":"18/11","dt":"19/11","h":["T1 A 02/02","T2 F 27/04","T3 F 17/07","T4 F 18/11"]},{"id":"S150","n":"ICARE FITNESS","a":"Rue de Châteauroux","q":"Neuhof","la":48.552182,"lo":7.769299,"s":"SPT","t":"A","sec":"FBS","ne":4,"sol":"Sol stabilisé","hc":1.33,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 A 02/02","T2 F 27/04","T3 F 17/07","T4 F 17/11"]},{"id":"S151","n":"ICARE SPORT","a":"Rue de Châteauroux / Square Icare","q":"Neudorf","la":48.552706,"lo":7.768951,"s":"SPT","t":"T","sec":"FBS","ne":2,"sol":"Enrobé","k":"sans","h":["T3 A 06/07"]},{"id":"S152","n":"ILE DE FRANCE","a":"Place de l'Ile de France","q":"Meinau","la":48.550304,"lo":7.750716,"s":"EVN","t":"A","sec":"FBS","ne":6,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 17/02","T2 A 01/06","T3 F 12/08","T4 F 17/11"]},{"id":"S153","n":"ILE DE FRANCE SPORT","a":"Place de l'Ile de France","q":"Meinau","la":48.550488,"lo":7.75053,"s":"SPT","t":"T","sec":"FBS","ne":2,"sol":"Pavage","k":"sans","h":["T1 F 17/02","T2 A 01/06"]},{"id":"S154","n":"ILL LAPE","a":"28a, rue de l'Ill","q":"Cité de l'Ill","la":48.612753,"lo":7.775714,"s":"PEM","t":"A","sec":"FBN","ne":1,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"22/10","dt":"05/11","h":["T1 A 04/03","T2 F 12/05","T3 F 25/08","T4 F 22/10"]},{"id":"S155","n":"ILL MA","a":"35, rue de l'Ill","q":"Cité de l'Ill","la":48.612907,"lo":7.771869,"s":"PEA","t":"A","sec":"FBN","ne":2,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"21/10","dt":"05/11","h":["T1 A 25/02","T2 F 12/05","T3 F 25/08","T4 F 21/10"]},{"id":"S156","n":"ILOT DES MOULINS","a":"Moulins (rue des),entre Canal Spitzmühle et Dinsenmühle","q":"Centre","la":48.580517,"lo":7.740611,"s":"EVN","t":"A","sec":"CVN","ne":5,"sol":"Sol stabilisé","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 F 19/01","T2 A 21/04","T3 F 28/07","T4 F 23/11"]},{"id":"S157","n":"IMBS","a":"Parc Imbs, route de Schirmeck","q":"Montagne verte","la":48.574464,"lo":7.722557,"s":"EVN","t":"A","sec":"FBS","ne":13,"sol":"Copeaux de bois","hc":1.0,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 20/03","T2 F 05/06","T3 A 15/09"]},{"id":"S159","n":"INDRE","a":"Rue de l'Indre","q":"Neuhof","la":48.548691,"lo":7.769749,"s":"EVN","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 A 03/02","T2 F 27/04","T3 F 17/07","T4 F 17/11"]},{"id":"S160","n":"INDRE HG","a":"Rue de l'Indre","q":"Neuhof","la":48.54887,"lo":7.76974,"s":"PEM","t":"A","sec":"FBS","ne":2,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 A 03/02","T2 F 27/04","T3 F 31/08","T4 F 17/11"]},{"id":"S161","n":"IPE IV FITNESS","a":"Rue du Général Uhrich (berges de l'Ill)","q":"Contades","la":48.593481,"lo":7.767458,"s":"SPT","t":"T","sec":"CVN","ne":5,"sol":"Sol stabilisé","k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 A 25/02","T2 F 12/05","T3 F 14/08","T4 F 29/10"]},{"id":"S162","n":"J2R AXE NORD BAS","a":"Jardin des 2 rives","q":"Port du Rhin","la":48.571736,"lo":7.799951,"s":"EVN","t":"A","sec":"CVS","ne":2,"sol":"Copeaux de bois","hc":1.0,"k":"sans","h":["T1 F 18/03","T2 F 05/06","T3 F 10/09"]},{"id":"S163","n":"J2R AXE NORD MILIEU","a":"Jardin des 2 rives","q":"Port du Rhin","la":48.571589,"lo":7.798615,"s":"EVN","t":"A","sec":"CVS","ne":2,"sol":"Copeaux de bois","hc":1.0,"k":"sans","h":["T1 F 18/03","T2 F 05/06","T3 F 10/09"]},{"id":"S164","n":"J2R AXE SUD","a":"Jardin des 2 rives","q":"Port du Rhin","la":48.565448,"lo":7.801451,"s":"EVN","t":"A","sec":"CVS","ne":5,"sol":"Copeaux de bois","hc":1.0,"k":"sans","h":["T1 F 16/03","T2 F 05/06","T3 F 10/09"]},{"id":"S165","n":"J2R AXE SUD SPORT","a":"Jardin des 2 rives","q":"Port du Rhin","la":48.565339,"lo":7.800627,"s":"SPT","t":"T","sec":"CVS","ne":3,"sol":"Sol stabilisé","k":"sans"},{"id":"S166","n":"J2R ELLIPSE NORD","a":"Jardin des 2 rives","q":"Port du Rhin","la":48.572501,"lo":7.799986,"s":"EVN","t":"A","sec":"CVS","ne":3,"sol":"Copeaux de bois","hc":1.0,"k":"sans","h":["T1 F 18/03","T2 F 05/06","T3 F 10/09"]},{"id":"S167","n":"J2R LE RIED ENCHANTE","a":"Jardin des 2 rives","q":"Port du Rhin","la":48.567801,"lo":7.798558,"s":"EVN","t":"A","sec":"CVS","ne":3,"sol":"Sable","hc":1.0,"k":"sans","h":["T1 F 16/03","T2 F 05/06","T3 F 10/09"]},{"id":"S168","n":"JACQUELINE CHAT PERCHE","a":"Place des Palabres","q":"Hautepierre","la":48.594801,"lo":7.697184,"s":"EVN","t":"A","sec":"FBN","ne":7,"sol":"Copeaux de bois","hc":1.0,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 16/06","T3 F 14/09"]},{"id":"S169","n":"JACQUELINE Ecole Maternelle","a":"82, place Buchner","q":"Hautepierre","la":48.59512,"lo":7.696217,"s":"PEE","t":"A","sec":"FBN","ne":6,"sol":"Copeaux de bois","hc":1.2,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 23/06","T3 F 14/09"]},{"id":"S170","n":"JACQUELINE PETIT BOIS","a":"Chemin Robin des Bois","q":"Hautepierre","la":48.593782,"lo":7.697017,"s":"EVN","t":"A","sec":"FBN","ne":4,"sol":"Copeaux de bois","hc":1.0,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 16/06","T3 F 14/09"]},{"id":"S171","n":"KARINE ALFRED DE MUSSET","a":"Place Alfred de Musset","q":"Hautepierre","la":48.5972,"lo":7.698399,"s":"EVN","t":"A","sec":"FBN","ne":4,"sol":"Sol synthétique","hc":1.0,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 18/06","T3 F 14/09"]},{"id":"S172","n":"KARINE RONSARD","a":"rue Marie Hart","q":"Hautepierre","la":48.598541,"lo":7.697208,"s":"EVN","t":"A","sec":"FBN","ne":4,"sol":"Copeaux de bois","hc":1.0,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 18/06","T3 F 14/09"]},{"id":"S173","n":"KIBITZENAU Piscine","a":"1, rue de la Kibitzenau","q":"Neudorf","la":48.558105,"lo":7.762322,"s":"PS","t":"A","sec":"CVS","ne":6,"sol":"Sol synthétique","hc":0.95,"f":1,"k":"ferme","h":["T1 F 28/01","T2 F 30/04","T3 A 07/09","T4 fermé"]},{"id":"S174","n":"KOENIGSHOFFEN MPE","a":"15, rue Guerlinde","q":"Koenigshoffen","la":48.581733,"lo":7.712557,"s":"PEM","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","hc":0.6,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 31/03","T2 F 05/06","T3 A 21/09"]},{"id":"S175","n":"KRIEGSTORE FITNESS","a":"Parc du Glacis","q":"Gare","la":48.587474,"lo":7.73352,"s":"SPT","t":"A","sec":"FBN","ne":3,"sol":"Gazon naturel","k":"fait","ty":"Annuel","dc":"03/11","dt":"05/11","h":["T1 F 18/02","T2 F 18/05","T3 F 25/08","T4 A 03/11"]},{"id":"S176","n":"KRIMMERI Ecole Maternelle","a":"62, rte de la Meneau","q":"Meinau","la":48.562649,"lo":7.752905,"s":"PEE","t":"A","sec":"FBN","ne":5,"sol":"Copeaux de bois","hc":1.17,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 fermé","T2 A 11/06","T3 F 26/08","T4 F 23/11"]},{"id":"S177","n":"KURGARTEN","a":"Corps de Garde (rue des)","q":"Neudorf","la":48.56056,"lo":7.7723,"s":"EVN","t":"A","sec":"CVS","ne":8,"sol":"Sol stabilisé","hc":1.78,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 F 28/01","T2 F 27/04","T3 A 06/07","T4 F 20/11"]},{"id":"S178","n":"KURGARTEN FITNESS","a":"Rue de Corps de Garde / Jardin du Kurgarten","q":"Neudorf","la":48.560968,"lo":7.772009,"s":"SPT","t":"T","sec":"CVS","ne":4,"sol":"Sol stabilisé","k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 F 28/01","T2 F 27/04","T3 A 06/07","T4 F 20/11"]},{"id":"S179","n":"KURGARTEN SPORT","a":"Rue de Corps de Garde / Jardin du Kurgarten","q":"Neudorf","la":48.56056,"lo":7.77186,"s":"SPT","t":"T","sec":"CVS","ne":2,"sol":"Dallage","k":"sans","h":["T3 A 06/07"]},{"id":"S180","n":"LA P'TITE MOSAÏQUE LAPE","a":"Rue G. Sand","q":"Hautepierre","la":48.596598,"lo":7.701185,"s":"PEM","t":"A","sec":"FBN","ne":2,"sol":"Gazon synthétique","hc":1.0,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 15/06","T3 F 14/09"]},{"id":"S181","n":"LAENNEC","a":"Laennec (rue René)","q":"Montagne verte","la":48.559373,"lo":7.7083,"s":"EVN","t":"A","sec":"FBS","ne":5,"sol":"Sable","hc":2.3,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 18/03","T2 F 05/06","T3 A 10/09"]},{"id":"S182","n":"LAENNEC SPORT","a":"Rue René Laennec","q":"Montagne verte","la":48.559005,"lo":7.708451,"s":"SPT","t":"T","sec":"FBS","ne":3,"sol":"Pavage","k":"sans","h":["T2 F 21/05","T3 A 10/09"]},{"id":"S183","n":"LAITERIE","a":"Rue du Ban de la Roche","q":"Gare","la":48.576603,"lo":7.728345,"s":"EVN","t":"A","sec":"FBN","ne":1,"sol":"Copeaux de bois","hc":1.0,"k":"fait","ty":"Annuel","dc":"03/11","dt":"05/11","h":["T1 F 18/02","T2 F 18/05","T3 F 19/08","T4 A 03/11"]},{"id":"S184","n":"LAITERIE SPORT","a":"Rue du Ban de la Roche","q":"Gare","la":48.576603,"lo":7.728345,"s":"SPT","t":"T","sec":"FBN","ne":1,"sol":"Pavage","k":"fait","ty":"Annuel","dc":"03/11","dt":"05/11","h":["T4 A 03/11"]},{"id":"S185","n":"LAMPROIE","a":"Lamproie (rue de la)","q":"Robertsau","la":48.600497,"lo":7.791425,"s":"EVN","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 04/08","T4 F 29/10"]},{"id":"S186","n":"LANGEVIN I Ecole Elementaire","a":"6, rue Langevin","q":"Cronenbourg","la":48.603615,"lo":7.717276,"s":"PEE","t":"A","sec":"FBN","ne":2,"sol":"Copeaux de bois","hc":2.58,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 10/06","T3 F 16/09"]},{"id":"S187","n":"LANGEVIN I Ecole Maternelle","a":"6, rue Langevin","q":"Cronenbourg","la":48.603658,"lo":7.715606,"s":"PEE","t":"A","sec":"FBN","ne":5,"sol":"Copeaux de bois","hc":1.2,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 10/06","T3 F 16/09"]},{"id":"S188","n":"LARGINUS SPORT","a":"Rue Salluste (square Caius Larginus)","q":"Poteries","la":48.583011,"lo":7.696078,"s":"SPT","t":"A","sec":"FBN","ne":2,"sol":"Dallage","k":"sans","h":["T3 A 07/09"]},{"id":"S189","n":"LEGRAND A. Ecole Elementaire","a":"43, rue de Fréland","q":"Neudorf","la":48.565863,"lo":7.774336,"s":"PEE","t":"A","sec":"CVS","ne":1,"sol":"Copeaux de bois","hc":0.6,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 F 30/01","T2 F 29/04","T3 A 01/07","T4 F 20/11"]},{"id":"S190","n":"LEGRAND A. Ecole Maternelle","a":"43, rue de Fréland","q":"Neudorf","la":48.562392,"lo":7.774668,"s":"PEE","t":"A","sec":"CVS","ne":4,"sol":"Copeaux de bois","hc":0.6,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 F 30/01","T2 F 29/04","T3 A 01/07","T4 F 20/11"]},{"id":"S191","n":"LEJEUNE","a":"Rue du général Lejeune","q":"Robertsau","la":48.613455,"lo":7.786061,"s":"EVN","t":"A","sec":"FBN","ne":5,"sol":"Sol synthétique","hc":2.9,"k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 06/08","T4 F 29/10"]},{"id":"S192","n":"LEJEUNE SPORT","a":"Rue du général Lejeune / Square Lejeune","q":"Robertsau","la":48.613377,"lo":7.786394,"s":"SPT","t":"T","sec":"FBN","ne":1,"sol":"Dallage","k":"sans","h":["T3 A 06/08"]},{"id":"S193","n":"LEONARD DE VINCI Ecole Elementaire","a":"3, rue Léonard de Vinci","q":"Elsau","la":48.565461,"lo":7.726413,"s":"PEE","t":"A","sec":"FBS","ne":4,"sol":"Copeaux de bois","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 A 04/02","T2 F 13/05","T3 F 26/08","T4 F 20/11"]},{"id":"S194","n":"LEONARD DE VINCI Ecole Maternelle","a":"3, rue Léonard de Vinci","q":"Elsau","la":48.565361,"lo":7.726401,"s":"PEE","t":"A","sec":"FBS","ne":2,"sol":"Copeaux de bois","k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 A 04/02","T2 F 13/05","T3 F 26/08","T4 F 20/11"]},{"id":"S195","n":"LEZAY MARNESIA Ecole Maternelle","a":"24, rue du Poitou","q":"Meinau","la":48.548539,"lo":7.747454,"s":"PEE","t":"A","sec":"FBS","ne":4,"sol":"Sol synthétique","hc":1.2,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 F 17/02","T2 A 01/06","T3 F 31/08","T4 F 23/11"]},{"id":"S196","n":"LOUISE WEISS","a":"Ponts Couverts (rue des)","q":"Centre","la":48.579836,"lo":7.739516,"s":"EVN","t":"A","sec":"CVN","ne":1,"sol":"Sol synthétique","hc":1.2,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 F 19/01","T2 A 21/04","T3 F 28/07","T4 F 23/11"]},{"id":"S197","n":"LOVISA MA","a":"66,rue Mélanie","q":"Robertsau","la":48.602821,"lo":7.791527,"s":"PEA","t":"A","sec":"FBN","ne":6,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"21/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 27/08","T4 F 21/10"]},{"id":"S198","n":"MAISON DE L'ENFANCE","a":"10, rue Goeffrey Conrath","q":"Gare","la":48.579556,"lo":7.731761,"s":"PEM","t":"A","sec":"FBN","ne":2,"sol":"Sol synthétique","hc":0.9,"k":"fait","ty":"Annuel","dc":"03/11","dt":"05/11","h":["T1 F 18/02","T2 F 13/05","T3 F 19/08","T4 A 03/11"]},{"id":"S199","n":"MALTE FITNESS","a":"Quai Mathis / Quai de Malte","q":"Centre","la":48.576709,"lo":7.737391,"s":"SPT","t":"A","sec":"CVN","ne":3,"sol":"Sol stabilisé","k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 F 30/01","T2 A 21/04","T3 F 23/07","T4 F 23/11"]},{"id":"S200","n":"MALTE SPORT","a":"Quai Mathis / Quai de Malte","q":"Centre","la":48.576709,"lo":7.737391,"s":"SPT","t":"T","sec":"CVN","ne":1,"sol":"Sol stabilisé","k":"sans","h":["T2 A 21/04"]},{"id":"S201","n":"MARCELLE CAHN Ecole Elementaire","a":"33a rue Cerf Berr (2 aires)","q":"Poteries","la":48.584899,"lo":7.69213,"s":"PEE","t":"A","sec":"FBN","ne":5,"sol":"Copeaux de bois","hc":0.7,"k":"sans","h":["T1 F 13/03","T2 F 15/06","T3 F 15/09"]},{"id":"S202","n":"MARCELLE CAHN Ecole Maternelle","a":"33a rue Cerf Berr (2 aires)","q":"Poteries","la":48.584638,"lo":7.692559,"s":"PEE","t":"A","sec":"FBN","ne":8,"sol":"Copeaux de bois","hc":1.3,"k":"sans","h":["T1 F 13/03","T2 F 15/06","T3 F 15/09"]},{"id":"S203","n":"MARGUERITE PEREY Ecole Elementaire","a":"16, rue du Rieth","q":"Elsau","la":48.601736,"lo":7.717153,"s":"PEE","t":"A","sec":"FBN","ne":4,"sol":"Copeaux de bois","hc":1.3,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 10/06","T3 F 16/09"]},{"id":"S204","n":"MARGUERITE PEREY Ecole Maternelle","a":"16, rue du Rieth","q":"Elsau","la":48.60106,"lo":7.714008,"s":"PEE","t":"A","sec":"FBN","ne":4,"sol":"Copeaux de bois","hc":1.3,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 02/03","T2 F 10/06","T3 F 16/09"]},{"id":"S205","n":"MARTINE BERTEREAU","a":"Rue Lavoisier","q":"Hautepierre","la":48.603279,"lo":7.719716,"s":"EVN","t":"A","sec":"FBN","ne":3,"sol":"Copeaux de bois","hc":1.0,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 11/06","T3 F 11/09"]},{"id":"S206","n":"MATHIEU ZELL","a":"Zell (place Mathieu)","q":"Cronenbourg","la":48.595074,"lo":7.717214,"s":"EVN","t":"A","sec":"FBN","ne":5,"sol":"Sol stabilisé","hc":1.78,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 11/06","T3 F 11/09"]},{"id":"S207","n":"MEINAU Ecole Maternelle","a":"68, rue de la Meinau","q":"Meinau","la":48.551555,"lo":7.754174,"s":"PEE","t":"A","sec":"FBS","ne":4,"sol":"Sol synthétique","hc":1.3,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 F 17/02","T2 A 26/05","T3 F 31/08","T4 F 23/11"]},{"id":"S208","n":"MEINAU LAPE","a":"10, av. de Normandie","q":"Meinau","la":48.549198,"lo":7.752257,"s":"PEM","t":"A","sec":"FBS","ne":2,"sol":"Sol synthétique","hc":0.6,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 25/02","T2 A 26/05","T3 F 12/08","T4 F 17/11"]},{"id":"S209","n":"MEMLING","a":"Place Memling","q":"Elsau","la":48.563734,"lo":7.719909,"s":"EVN","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","hc":2.3,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 A 03/02","T2 F 13/05","T3 F 19/08","T4 F 20/11"]},{"id":"S210","n":"MENAGERIE","a":"Ménagerie (rue de la)","q":"Neudorf","la":48.56918,"lo":7.769703,"s":"EVN","t":"A","sec":"CVS","ne":6,"sol":"Sol stabilisé","hc":1.0,"k":"fait","ty":"Annuel","dc":"22/10","dt":"27/10","h":["T1 F 28/01","T2 F 28/04","T3 F 20/07","T4 A 22/10"]},{"id":"S211","n":"MENTELIN Ecole Maternelle","a":"12, rue Jean Mentelin","q":"Koenigshoffen","la":48.575754,"lo":7.704207,"s":"PEE","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","hc":1.3,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 18/03","T2 F 19/06","T3 A 28/09"]},{"id":"S212","n":"MONTAGNE VERTE MA","a":"12, quai du Brulig","q":"Montagne verte","la":48.57196,"lo":7.72229,"s":"PEA","t":"A","sec":"FBS","ne":5,"sol":"Sol synthétique","hc":1.3,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 20/03","T2 F 05/06","T3 A 15/09"]},{"id":"S213","n":"MONTAGNE VERTE MPE","a":"Rue de Hagenbieten","q":"Montagne verte","la":48.565785,"lo":7.706267,"s":"PEM","t":"A","sec":"FBS","ne":5,"sol":"Sol synthétique","hc":1.0,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 20/03","T2 F 05/06","T3 A 10/09"]},{"id":"S214","n":"MUHLWASSER","a":"Peupliers (place des)","q":"Robertsau","la":48.610476,"lo":7.77551,"s":"EVN","t":"A","sec":"FBN","ne":3,"sol":"Copeaux de bois","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 10/08","T4 F 29/10"]},{"id":"S215","n":"MUSAU Crèche","a":"16, rue Aristid Brian","q":"Neudorf","la":48.567339,"lo":7.775384,"s":"PEA","t":"A","sec":"CVS","ne":1,"sol":"Sol synthétique","hc":0.38,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 F 20/01","T2 F 27/04","T3 A 06/07","T4 F 20/11"]},{"id":"S216","n":"MUSAU Ecole Elementaire","a":"78, avenue Jean Jaurès","q":"Neudorf","la":48.56825,"lo":7.76728,"s":"PEE","t":"A","sec":"FBS","ne":1,"sol":"Dalle synthétique","hc":1.3,"k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T1 F 30/01","T2 F 30/04","T3 F 20/07","T4 A 19/10"]},{"id":"S217","n":"MUSAU Ecole Maternelle","a":"78, avenue Jean Jaurès","q":"Neudorf","la":48.56825,"lo":7.76728,"s":"PEE","t":"A","sec":"CVS","ne":3,"sol":"Gazon naturel","hc":1.3,"k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T1 F 30/01","T2 F 30/04","T3 F 20/07","T4 A 19/10"]},{"id":"S218","n":"MUTZIG","a":"Rue de Mutzig","q":"Gare","la":48.579879,"lo":7.732312,"s":"EVN","t":"A","sec":"FBN","ne":1,"sol":"Sol synthétique","hc":1.8,"k":"fait","ty":"Annuel","dc":"03/11","dt":"05/11","h":["T1 F 18/02","T2 F 13/05","T3 F 19/08","T4 A 03/11"]},{"id":"S219","n":"NEUFELD","a":"Neufeld (rue du)","q":"Neudorf","la":48.567748,"lo":7.75569,"s":"EVN","t":"A","sec":"CVS","ne":4,"sol":"Sol synthétique","hc":2.1,"k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T1 F 20/01","T2 F 28/04","T3 F 20/07","T4 A 19/10"]},{"id":"S220","n":"NEUFELD Ecole Maternelle","a":"1, rue du Sundgau","q":"Neudorf","la":48.566395,"lo":7.754991,"s":"PEE","t":"A","sec":"CVS","ne":4,"sol":"Sol synthétique","hc":1.3,"k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T1 F 20/01","T2 F 28/04","T3 F 20/07","T4 A 19/10"]},{"id":"S221","n":"NEUFELD SPORT","a":"Rue du Neufeld","q":"Neudorf","la":48.567748,"lo":7.75569,"s":"SPT","t":"T","sec":"CVS","ne":1,"sol":"Pavage","k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T4 A 19/10"]},{"id":"S222","n":"NEUHOF A Ecole Maternelle","a":"2, rue Welch","q":"Neuhof","la":48.535852,"lo":7.769936,"s":"PEE","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","hc":1.3,"k":"fait","ty":"Fonctionnel","dc":"18/11","dt":"19/11","h":["T1 A 02/02","T2 F 17/04","T3 F 17/07","T4 F 18/11"]},{"id":"S223","n":"NEUHOF B Ecole Maternelle","a":"34, route d'Altenheim","q":"Neuhof","la":48.540925,"lo":7.767047,"s":"PEE","t":"A","sec":"FBS","ne":4,"sol":"Sol synthétique","hc":1.3,"k":"fait","ty":"Fonctionnel","dc":"18/11","dt":"19/11","h":["T1 A 02/02","T2 F 29/04","T4 F 18/11"]},{"id":"S224","n":"NEUHOF MPE","a":"7, rue de Clairvivre","q":"Neuhof","la":48.549259,"lo":7.767426,"s":"PEA","t":"A","sec":"FBS","ne":4,"sol":"Gazon naturel","hc":0.7,"k":"fait","ty":"Fonctionnel","dc":"24/11","dt":"27/11","h":["T1 A 02/02","T2 F 27/04","T3 F 17/07","T4 F 24/11"]},{"id":"S225","n":"NICOLAS APPERT","a":"Romains (route des)","q":"Montagne verte","la":48.579426,"lo":7.717864,"s":"EVN","t":"A","sec":"FBS","ne":6,"sol":"Sol synthétique","hc":1.65,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 31/03","T2 F 05/06","T3 A 28/09"]},{"id":"S226","n":"NICOLAS APPERT SPORT","a":"Route des Romains / Square Nicolas Appert","q":"Montagne verte","la":48.579426,"lo":7.717864,"s":"SPT","t":"T","sec":"FBS","ne":3,"sol":"Dallage","k":"sans","h":["T3 A 28/09"]},{"id":"S227","n":"NICOLAS POUSSIN","a":"Nicolas Poussin (place)","q":"Elsau","la":48.566109,"lo":7.724231,"s":"EVN","t":"A","sec":"FBS","ne":5,"sol":"Sol synthétique","hc":1.2,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 A 04/02","T2 F 13/05","T3 F 19/08","T4 F 20/11"]},{"id":"S228","n":"NIEDERAU Ecole Elementaire","a":"16, rue de la Papeterie","q":"Robertsau","la":48.59701,"lo":7.765519,"s":"PEE","t":"A","sec":"FBN","ne":2,"sol":"Copeaux de bois","hc":1.3,"k":"fait","ty":"Fonctionnel","dc":"22/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 27/08","T4 F 22/10"]},{"id":"S229","n":"NIEDERAU Ecole Maternelle","a":"16, rue de la Papeterie","q":"Robertsau","la":48.597039,"lo":7.765902,"s":"PEE","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":1.3,"k":"fait","ty":"Fonctionnel","dc":"22/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 27/08","T4 F 22/10"]},{"id":"S230","n":"NONTRON I","a":"Brantôme (rue de )","q":"Neuhof","la":48.547651,"lo":7.767974,"s":"EVN","t":"A","sec":"FBS","ne":4,"sol":"Sol synthétique","hc":1.25,"k":"fait","ty":"Fonctionnel","dc":"24/11","dt":"27/11","h":["T1 A 03/02","T2 F 30/04","T3 F 28/07","T4 F 24/11"]},{"id":"S231","n":"NONTRON II","a":"Périgueux (rue de )","q":"Neuhof","la":48.548292,"lo":7.768847,"s":"EVN","t":"A","sec":"FBS","ne":6,"sol":"Sol synthétique","hc":1.17,"k":"fait","ty":"Fonctionnel","dc":"24/11","dt":"27/11","h":["T1 A 03/02","T2 F 30/04","T3 F 28/07","T4 F 24/11"]},{"id":"S232","n":"OBERLIN Ecole Maternelle","a":"5, rue Jura","q":"Esplanade","la":48.576816,"lo":7.759278,"s":"PEE","t":"A","sec":"CVS","ne":6,"sol":"Gazon synthétique","hc":1.3,"k":"fait","ty":"Fonctionnel","dc":"26/10","dt":"05/11","h":["T1 F 19/01","T2 A 07/05","T3 F 16/07","T4 F 26/10"]},{"id":"S233","n":"ORANGERIE FITNESS","a":"Rue François Xavier Richter / Parc de l'Orangerie","q":"Orangerie","la":48.589561,"lo":7.779967,"s":"SPT","t":"T","sec":"CVN","ne":1,"sol":"Sol stabilisé","k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 06/03","T2 F 18/05","T3 A 10/08","T4 F 30/10"]},{"id":"S234","n":"ORANGERIE GRANDE PLACE","a":"Orangerie (boulevard de l')","q":"Orangerie","la":48.59118,"lo":7.778231,"s":"EVN","t":"A","sec":"CVN","ne":13,"sol":"Sol synthétique","hc":4.45,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 06/03","T2 F 18/05","T3 A 06/08","T4 F 30/10"]},{"id":"S235","n":"ORANGERIE GRANDE PLACE SPORT","a":"Parc de l'Orangerie","q":"Orangerie","la":48.591928,"lo":7.778815,"s":"SPT","t":"T","sec":"CVN","ne":6,"sol":"Gazon naturel","k":"sans","h":["T2 F 16/06","T3 A 10/08"]},{"id":"S236","n":"ORANGERIE JEAN MONNET","a":"Orangerie (boulevard de l')","q":"Orangerie","la":48.589342,"lo":7.77733,"s":"EVN","t":"A","sec":"CVN","ne":5,"sol":"Sol stabilisé","hc":1.44,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 06/03","T2 F 18/05","T3 A 10/08","T4 F 30/10"]},{"id":"S237","n":"ORANGERIE ZOO","a":"Orangerie (boulevard de l')","q":"Orangerie","la":48.591706,"lo":7.77289,"s":"EVN","t":"A","sec":"CVN","ne":14,"sol":"Sable","hc":2.5,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 06/03","T2 F 18/05","T3 A 10/08","T4 F 30/10"]},{"id":"S238","n":"ORANGERIE ZOO SPORT","a":"Parc de l'Orangerie","q":"Orangerie","la":48.591289,"lo":7.773815,"s":"SPT","t":"T","sec":"CVN","ne":2,"sol":"Dallage","k":"sans","h":["T3 A 06/08"]},{"id":"S239","n":"ORPHELINS","a":"Orphelins (place des)","q":"Bourse - Krutenau","la":48.578936,"lo":7.754232,"s":"EVN","t":"A","sec":"CVS","ne":4,"sol":"Sol synthétique","hc":1.5,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 19/01","T2 A 29/04","T3 F 23/07","T4 F 30/10"]},{"id":"S240","n":"ORPHELINS SPORT","a":"Place des Orphelins","q":"Bourse - Krutenau","la":48.578799,"lo":7.754124,"s":"SPT","t":"T","sec":"CVS","ne":2,"sol":"Dallage","k":"sans","h":["T2 A 08/04"]},{"id":"S241","n":"OSTWALD Piscine","a":"8, quai Heydt Ostwald","q":"Ostwald","la":48.547303,"lo":7.71203,"s":"PS","t":"A","sec":"FBS","ne":2,"sol":"Sol synthétique","hc":1.37,"f":1,"k":"ferme","h":["T1 A 04/02","T2 F 11/06","T3 F 23/09","T4 fermé"]},{"id":"S242","n":"PALERME","a":"Palerme (rue)","q":"Esplanade","la":48.576077,"lo":7.764041,"s":"EVN","t":"A","sec":"CVS","ne":4,"sol":"Sol stabilisé","hc":2.99,"k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 F 19/01","T2 A 07/05","T3 F 16/07","T4 F 30/10"]},{"id":"S243","n":"PALERME SPORT","a":"Palerme (rue)","q":"Esplanade","la":48.576077,"lo":7.764312,"s":"SPT","t":"T","sec":"CVS","ne":1,"sol":"Béton","k":"sans","h":["T2 A 07/05"]},{"id":"S244","n":"PARC DE LA COUR DES DOUANES 1","a":"Route de l'Île des Epis","q":"Port du Rhin","la":48.574667,"lo":7.799413,"s":"EVN","t":"A","sec":"CVS","ne":2,"sol":"Sol synthétique","hc":2.57,"f":1,"k":"ferme","pm":"Mars, Juin, Sept","h":["T1 fermé","T2 fermé","T3 fermé","T4 fermé"]},{"id":"S245","n":"PARC DE LA COUR DES DOUANES 2","a":"Route de l'Île des Epis","q":"Port du Rhin","la":48.574298,"lo":7.799452,"s":"EVN","t":"A","sec":"CVS","ne":8,"sol":"Sol synthétique","hc":1.49,"f":1,"k":"ferme","pm":"Mars, Juin, Sept","h":["T1 fermé","T2 fermé","T3 fermé","T4 fermé"]},{"id":"S246","n":"PARC DE LA COUR DES DOUANES FITNESS","a":"Route de l'Île des Epis","q":"Port du Rhin","la":48.574608,"lo":7.799741,"s":"SPT","t":"A","sec":"CVS","ne":3,"sol":"Sol stabilisé","hc":1.0,"f":1,"k":"ferme","pm":"Mars, Juin, Sept","h":["T1 fermé","T2 fermé","T3 fermé","T4 fermé"]},{"id":"S247","n":"PARC DES ROMAINS","a":"Route des Romains","q":"Koenigshoffen","la":48.583443,"lo":7.720379,"s":"EVN","t":"A","sec":"FBN","ne":8,"sol":"Copeaux de bois","hc":1.97,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 24/02","T2 F 19/06","T3 F 11/09"]},{"id":"S248","n":"PARC DU PETIT RHIN","a":"Route du petit Rhin","q":"Port du Rhin","la":48.573306,"lo":7.797616,"s":"EVN","t":"A","sec":"CVS","ne":9,"sol":"Copeaux de bois","hc":2.0,"k":"sans","h":["T1 F 12/03","T2 F 05/06","T3 F 17/09"]},{"id":"S249","n":"PASTEUR L Ecole Maternelle","a":"12, rue des Veaux","q":"Centre","la":48.581721,"lo":7.753481,"s":"PEE","t":"A","sec":"CVN","ne":2,"sol":"Copeaux de bois","hc":0.3,"k":"fait","ty":"Fonctionnel","dc":"26/10","dt":"05/11","h":["T1 F 19/01","T2 A 07/05","T3 F 23/07","T4 F 26/10"]},{"id":"S250","n":"PETIT BOIS","a":"Lamartine (rue),  Maille Brigitte","q":"Hautepierre","la":48.593149,"lo":7.698949,"s":"EVN","t":"A","sec":"FBN","ne":6,"sol":"Sol stabilisé","hc":1.44,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 31/03","T2 A 17/06","T3 F 15/09"]},{"id":"S251","n":"PETIT BOIS SPORT","a":"Rue Lamartine /  Maille Brigitte","q":"Hautepierre","la":48.593149,"lo":7.698949,"s":"SPT","t":"T","sec":"FBN","ne":2,"sol":"Dallage","k":"sans","h":["T2 A 17/06"]},{"id":"S252","n":"PETIT CONTADES SPORT","a":"Rue des Arquebusiers / Petit Contades","q":"Contades","la":48.588879,"lo":7.757001,"s":"SPT","t":"T","sec":"CVN","ne":7,"sol":"Dallage","k":"sans","h":["T2 F 19/06","T3 A 10/08"]},{"id":"S253","n":"PETITE ORANGERIE","a":"Parc (rue du)","q":"Robertsau","la":48.602569,"lo":7.78397,"s":"EVN","t":"A","sec":"FBN","ne":2,"sol":"Sol synthétique","hc":1.85,"k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 10/08","T4 F 29/10"]},{"id":"S254","n":"PETITE ORANGERIE SPORT","a":"Rue du Parc","q":"Robertsau","la":48.601061,"lo":7.783656,"s":"SPT","t":"T","sec":"FBN","ne":2,"sol":"Pavage","k":"sans","h":["T2 F 16/06","T3 A 10/08"]},{"id":"S255","n":"PEUPLERAIE 01","a":"Auguste Brion (rue)","q":"Meinau","la":48.546912,"lo":7.7547,"s":"EVN","t":"A","sec":"FBS","ne":3,"sol":"Copeaux de bois","hc":1.44,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 17/02","T2 A 01/06","T3 F 11/08","T4 F 17/11"]},{"id":"S256","n":"PEUPLERAIE 02","a":"Auguste Brion (rue)","q":"Meinau","la":48.546912,"lo":7.7547,"s":"EVN","t":"A","sec":"FBS","ne":1,"sol":"Gravillon roulé","hc":1.2,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 17/02","T2 A 01/06","T3 F 11/08","T4 F 17/11"]},{"id":"S257","n":"PEUPLERAIE 03","a":"Auguste Brion (rue)","q":"Meinau","la":48.546912,"lo":7.7547,"s":"EVN","t":"A","sec":"FBS","ne":1,"sol":"Gravillon roulé","hc":2.4,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 17/02","T2 A 28/05","T3 F 11/08","T4 F 17/11"]},{"id":"S258","n":"PEUPLERAIE SPORT","a":"Rue Auguste Brion / Square de la Peupleraie","q":"Meinau","la":48.546912,"lo":7.7547,"s":"SPT","t":"T","sec":"FBS","ne":2,"sol":"Dallage","k":"sans","h":["T1 F 17/02","T2 A 28/05"]},{"id":"S259","n":"PHARIO","a":"Ill (rue de l')","q":"Cité de l'Ill","la":48.612752,"lo":7.775051,"s":"EVN","t":"A","sec":"FBN","ne":2,"sol":"Sol stabilisé","hc":0.6,"k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 A 25/02","T2 F 12/05","T3 F 25/08","T4 F 29/10"]},{"id":"S260","n":"PICQUART FITNESS","a":"Rue du Gal Picquart (Berges bassin des Remparts)","q":"Conseil des XV","la":48.582857,"lo":7.782702,"s":"SPT","t":"T","sec":"CVN","ne":2,"sol":"Sol stabilisé","k":"fait","ty":"Fonctionnel","dc":"30/10","dt":"05/11","h":["T1 A 09/02","T2 F 13/05","T3 F 14/08","T4 F 30/10"]},{"id":"S261","n":"PLACE DES ROMAINS","a":"Place des Romains","q":"Koenigshoffen","la":48.57993,"lo":7.70474,"s":"EVN","t":"A","sec":"FBN","ne":3,"sol":"Copeaux de bois","hc":1.5,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 31/03","T2 F 19/06","T3 A 21/09"]},{"id":"S262","n":"PLACE DES ROMAINS SPORT","a":"Place des Romains","q":"Koenigshoffen","la":48.579916,"lo":7.704546,"s":"SPT","t":"A","sec":"FBN","ne":1,"sol":"Dallage","k":"sans","h":["T3 A 21/09"]},{"id":"S263","n":"PLAINE DE JEUX","a":"Avenue Pierre Corneille","q":"Hautepierre","la":48.60021,"lo":7.70898,"s":"EVN","t":"A","sec":"FBN","ne":2,"sol":"Sable","hc":2.66,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 17/06","T3 F 14/09"]},{"id":"S264","n":"PLAINE DE JEUX SPORT","a":"Rue Baden Powell","q":"Hautepierre","la":48.595462,"lo":7.690217,"s":"SPT","t":"T","sec":"FBN","ne":1,"sol":"Gazon naturel","k":"sans","h":["T2 A 17/06"]},{"id":"S265","n":"PLAINE DES JEUX FITNESS","a":"Rue Baden Powell","q":"Hautepierre","la":48.596473,"lo":7.690845,"s":"SPT","t":"T","sec":"FBN","ne":6,"sol":"Sol synthétique","hc":1.33,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 17/06","T3 F 14/09"]},{"id":"S266","n":"PORTE BLANCHE","a":"Porte Blanche (place de la)","q":"Gare","la":48.579935,"lo":7.731868,"s":"EVN","t":"A","sec":"FBN","ne":4,"sol":"Sol synthétique","hc":0.15,"k":"fait","ty":"Annuel","dc":"03/11","dt":"05/11","h":["T1 F 18/02","T2 F 13/05","T3 F 19/08","T4 A 03/11"]},{"id":"S267","n":"POTERIES","a":"Mitterand (avenue François)","q":"Poteries","la":48.586809,"lo":7.694497,"s":"EVN","t":"A","sec":"FBN","ne":10,"sol":"Sol synthétique","hc":2.55,"k":"sans","h":["T1 F 13/03","T2 F 15/06","T3 F 15/09"]},{"id":"S268","n":"POTERIES CLSH MA","a":"10, rue Goeffrey Conrath","q":"Poteries","la":48.586809,"lo":7.694497,"s":"PEA","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":1.2,"k":"sans","h":["T1 F 13/03","T2 F 15/06","T3 F 15/09"]},{"id":"S269","n":"POTERIES EST MA","a":"10, rue Goeffrey Conrath","q":"Poteries","la":48.586809,"lo":7.694497,"s":"PEA","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":0.6,"k":"sans","h":["T1 F 13/03","T2 F 15/06","T3 F 15/09"]},{"id":"S270","n":"POTERIES FITNESS","a":"Av. François Mitterand / Parc des Poteries","q":"Poteries","la":48.586697,"lo":7.692443,"s":"SPT","t":"T","sec":"FBN","ne":8,"sol":"Sol stabilisé","hc":0.55,"k":"sans","h":["T1 F 13/03","T2 F 15/06","T3 F 15/09"]},{"id":"S271","n":"POTERIES LAPE MA","a":"10, rue Goeffrey Conrath","q":"Poteries","la":48.586809,"lo":7.694497,"s":"PEA","t":"A","sec":"FBN","ne":1,"sol":"Copeaux de bois","k":"sans","h":["T1 F 13/03","T2 F 15/06","T3 F 15/09"]},{"id":"S272","n":"POTERIES SUD MA","a":"10, rue Goeffrey Conrath","q":"Poteries","la":48.586809,"lo":7.694497,"s":"PEA","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":0.6,"k":"sans","h":["T1 F 13/03","T2 F 15/06","T3 F 15/09"]},{"id":"S273","n":"POURTALES Ecole Maternelle","a":"5, rue de la roue","q":"Robertsau","la":48.623735,"lo":7.788444,"s":"PEE","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":0.3,"k":"fait","ty":"Fonctionnel","dc":"22/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 27/08","T4 F 22/10"]},{"id":"S274","n":"POURTALES SPORT","a":"Parc du Pourtales","q":"Robertsau","la":48.609641,"lo":7.799793,"s":"SPT","t":"T","sec":"FBN","ne":1,"sol":"Enrobé","k":"sans","h":["T3 A 27/08"]},{"id":"S275","n":"RACING","a":"Staedel (rue)","q":"Meinau","la":48.558241,"lo":7.75496,"s":"EVN","t":"A","sec":"FBS","ne":5,"sol":"Sol synthétique","hc":2.3,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 18/02","T2 A 27/05","T3 F 12/08","T4 F 17/11"]},{"id":"S276","n":"RAPHAEL","a":"Berge de l'Ill","q":"Elsau","la":48.562252,"lo":7.725416,"s":"EVN","t":"A","sec":"FBS","ne":9,"sol":"Copeaux de bois","hc":2.68,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 A 04/02","T2 F 13/05","T3 F 19/08","T4 F 20/11"]},{"id":"S277","n":"RENARDS","a":"Rue des Renards","q":"Cronenbourg","la":48.593267,"lo":7.718847,"s":"EVN","t":"A","sec":"FBN","ne":3,"sol":"Copeaux de bois","hc":1.7,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 17/02","T2 F 11/06","T3 F 11/09"]},{"id":"S278","n":"REUSS","a":"Allée Reuss","q":"Neuhof","la":48.543429,"lo":7.772023,"s":"EVN","t":"A","sec":"FBS","ne":5,"sol":"Sol synthétique","hc":1.2,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 A 03/02","T2 F 27/04","T3 F 17/07","T4 F 23/11"]},{"id":"S279","n":"REUSS Ecole Maternelle","a":"12, allée des Déportés","q":"Neuhof","la":48.542019,"lo":7.774293,"s":"PEE","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","hc":0.3,"k":"fait","ty":"Fonctionnel","dc":"18/11","dt":"19/11","h":["T1 A 03/02","T2 F 20/04","T3 F 17/07","T4 F 18/11"]},{"id":"S280","n":"REUTENBOURG","a":"Reutenbourg (rue de)","q":"Cronenbourg","la":48.601898,"lo":7.703223,"s":"EVN","t":"A","sec":"FBN","ne":5,"sol":"Sol synthétique","hc":2.48,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 16/02","T2 F 16/06","T3 F 16/09"]},{"id":"S281","n":"REUTENBOURG SPORT","a":"Rue de Reutenbourg","q":"Cronenbourg","la":48.601898,"lo":7.703223,"s":"SPT","t":"T","sec":"FBN","ne":1,"sol":"Gazon naturel","k":"sans","h":["T1 A 16/02"]},{"id":"S282","n":"RHIN","a":"170 Rte du Rhin (devant l'école maternelle)","q":"Neudorf","la":48.573306,"lo":7.797616,"s":"EVN","t":"A","sec":"CVS","ne":5,"sol":"Sol stabilisé","hc":0.48,"k":"sans","h":["T1 F 16/03","T2 F 05/06","T3 F 10/09"]},{"id":"S283","n":"RHIN Ecole Elementaire","a":"170 Rte du Rhin","q":"Neudorf","la":48.572786,"lo":7.796985,"s":"PEE","t":"A","sec":"CVS","ne":1,"sol":"Copeaux de bois","hc":0.3,"k":"sans","h":["T1 F 16/03","T2 F 05/06","T3 F 17/09"]},{"id":"S284","n":"RHIN Ecole Maternelle","a":"170 Rte du Rhin","q":"Neudorf","la":48.572759,"lo":7.796964,"s":"PEE","t":"A","sec":"CVS","ne":6,"sol":"Gazon synthétique","hc":0.3,"k":"sans","h":["T1 F 16/03","T2 F 05/06","T3 F 17/09"]},{"id":"S285","n":"ROBERTSAU Ecole Maternelle","a":"2, sentier Christ","q":"Robertsau","la":48.600596,"lo":7.78452,"s":"PEE","t":"A","sec":"FBN","ne":5,"sol":"Sol synthétique","hc":0.3,"k":"fait","ty":"Fonctionnel","dc":"21/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 27/08","T4 F 21/10"]},{"id":"S286","n":"ROBERTSAU MPE","a":"Rue de la Baronne d'Oberkirch","q":"Robertsau","la":48.600843,"lo":7.7881,"s":"PEA","t":"A","sec":"FBN","ne":2,"sol":"Sol synthétique","hc":1.2,"k":"fait","ty":"Fonctionnel","dc":"21/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 17/08","T4 F 21/10"]},{"id":"S287","n":"ROBERTSAU Piscine","a":"210, rte de la Wantzenau","q":"Robertsau","la":48.617405,"lo":7.789262,"s":"PS","t":"A","sec":"FBN","ne":2,"sol":"Sol synthétique","f":1,"k":"ferme","h":["T1 A 25/02","T2 F 12/05","T3 F 25/08","T4 fermé"]},{"id":"S288","n":"ROSA PARKS 1 Ecole Maternelle","a":"7 rue Rabelais","q":"Hautepierre","la":48.597425,"lo":7.697807,"s":"PEE","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":0.3,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 22/06","T3 F 14/09"]},{"id":"S289","n":"ROSA PARKS 2 Ecole Maternelle","a":"10 place Jean Giono","q":"Hautepierre","la":48.598048,"lo":7.697825,"s":"PEE","t":"A","sec":"FBN","ne":6,"sol":"Sol synthétique","hc":0.3,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 22/06","T3 F 14/09"]},{"id":"S290","n":"ROTHAU","a":"Rue de Rothau","q":"Gare","la":48.578649,"lo":7.728583,"s":"EVN","t":"A","sec":"FBN","ne":2,"sol":"Copeaux de bois","hc":2.1,"k":"fait","ty":"Annuel","dc":"09/11","dt":"05/11","h":["T1 F 18/02","T2 F 18/05","T3 F 19/08","T4 A 09/11"]},{"id":"S291","n":"ROTONDE","a":"Rotonde (rue de la)","q":"Cronenbourg","la":48.59354,"lo":7.725772,"s":"EVN","t":"A","sec":"FBN","ne":7,"sol":"Copeaux de bois","hc":2.2,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 17/02","T2 F 11/06","T3 F 11/09"]},{"id":"S292","n":"ROTTERDAM","a":"Rue de Rotterdam","q":"Conseil des XV","la":48.5844,"lo":7.77835,"s":"EVN","t":"A","sec":"CVN","ne":2,"sol":"Copeaux de bois","hc":2.4,"f":1,"k":"ferme","pm":"Mai, Août, Nov","h":["T1 fermé","T2 fermé","T3 F 14/08","T4 fermé"]},{"id":"S293","n":"ROTTERDAM SPORT","a":"Rue de Rotterdam","q":"Conseil des XV","la":48.5844,"lo":7.77835,"s":"SPT","t":"T","sec":"CVN","ne":1,"sol":"Dallage","f":1,"k":"ferme","h":["T1 fermé","T2 fermé","T4 fermé"]},{"id":"S294","n":"SAINT ANTOINE","a":"Antoine (place Saint)","q":"Cronenbourg","la":48.598539,"lo":7.708737,"s":"EVN","t":"A","sec":"FBN","ne":8,"sol":"Sol stabilisé","hc":0.6,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 24/02","T2 F 16/06","T3 F 16/09"]},{"id":"S295","n":"SAINT ANTOINE SPORT","a":"Place St Antoine","q":"Cronenbourg","la":48.598242,"lo":7.708007,"s":"SPT","t":"T","sec":"FBN","ne":1,"sol":"Dallage","k":"sans","h":["T1 A 24/02"]},{"id":"S296","n":"SAINT FLORENT","a":"Marmoutier (rue de)","q":"Cronenbourg","la":48.597516,"lo":7.722888,"s":"EVN","t":"A","sec":"FBN","ne":4,"sol":"Sol synthétique","hc":1.5,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 17/02","T2 F 11/06","T3 F 11/09"]},{"id":"S297","n":"SAINT FLORENT SPORT","a":"Marmoutier (Rue de)","q":"Cronenbourg","la":48.596481,"lo":7.722291,"s":"SPT","t":"A","sec":"FBN","ne":1,"sol":"Dallage","k":"sans","h":["T1 A 17/02"]},{"id":"S298","n":"SAINT GOTHARD","a":"12, rue St Gothard","q":"Bourse - Krutenau","la":48.578666,"lo":7.756404,"s":"PEA","t":"A","sec":"CVS","ne":1,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"23/10","dt":"05/11","h":["T1 fermé","T2 A 29/04","T3 F 16/07","T4 F 23/10"]},{"id":"S299","n":"SAINT JEAN","a":"Saint-Jean (Quai)","q":"Gare","la":48.583801,"lo":7.739252,"s":"EVN","t":"A","sec":"FBN","ne":3,"sol":"Sol stabilisé","hc":1.2,"k":"fait","ty":"Annuel","dc":"09/11","dt":"12/11","h":["T1 F 18/02","T2 F 18/05","T3 F 26/08","T4 A 09/11"]},{"id":"S300","n":"SAINT JEAN Ecole Maternelle","a":"13, rue des Bonnes Gens","q":"Gare","la":48.589223,"lo":7.743803,"s":"PEE","t":"A","sec":"FBN","ne":2,"sol":"Sol synthétique","hc":0.3,"k":"fait","ty":"Annuel","dc":"12/11","dt":"12/11","h":["T1 F 18/02","T2 F 13/05","T3 F 23/09","T4 A 12/11"]},{"id":"S301","n":"SAINT THOMAS Ecole Maternelle","a":"2, rue de la Monnaie","q":"Centre","la":48.579981,"lo":7.743948,"s":"PEE","t":"A","sec":"CVN","ne":2,"sol":"Sol synthétique","hc":0.3,"k":"fait","ty":"Fonctionnel","dc":"26/10","dt":"05/11","h":["T1 F 19/01","T2 A 07/05","T3 F 23/07","T4 F 26/10"]},{"id":"S302","n":"SAINTE AURELIE","a":"Aurélie (place Sainte)","q":"Gare","la":48.581792,"lo":7.732865,"s":"EVN","t":"A","sec":"FBN","ne":4,"sol":"Sol synthétique","hc":2.0,"k":"fait","ty":"Annuel","dc":"09/11","dt":"12/11","h":["T1 F 18/02","T2 F 13/05","T3 F 26/08","T4 A 09/11"]},{"id":"S303","n":"SAINTE AURELIE Ecole Maternelle","a":"5a, rue de Rosheim","q":"Gare","la":48.580625,"lo":7.733392,"s":"PEE","t":"A","sec":"FBN","ne":1,"sol":"Copeaux de bois","hc":0.3,"k":"fait","ty":"Fonctionnel","dc":"26/10","dt":"05/11","h":["T1 A 02/03","T2 F 18/05","T3 F 26/08","T4 F 26/10"]},{"id":"S304","n":"SAINTE MADELEINE Ecole Maternelle","a":"2, place Sainte Madeleine","q":"Bourse - Krutenau","la":48.579419,"lo":7.754424,"s":"PEE","t":"A","sec":"CVS","ne":2,"sol":"Copeaux de bois","hc":0.3,"k":"fait","ty":"Fonctionnel","dc":"26/10","dt":"05/11","h":["T1 F 19/01","T2 A 23/04","T3 F 23/07","T4 F 26/10"]},{"id":"S305","n":"SAUER SPORT","a":"Rue de la Sauer (Berges de l'Ill)","q":"Robertsau","la":48.612,"lo":7.7682,"s":"SPT","t":"T","sec":"FBN","ne":1,"sol":"Dallage","k":"fait","ty":"Annuel","dc":"02/11","dt":"05/11","h":["T4 A 02/11"]},{"id":"S306","n":"SCHEPPLER L Ecole Maternelle","a":"3, rue de Fouday","q":"Gare","la":48.574478,"lo":7.732186,"s":"PEE","t":"A","sec":"FBN","ne":6,"sol":"Sol synthétique","hc":0.3,"k":"fait","ty":"Annuel","dc":"03/11","dt":"05/11","h":["T1 F 18/02","T2 F 13/05","T3 F 04/08","T4 A 03/11"]},{"id":"S307","n":"SCHILTIGHEIM Centre Nautique","a":"9, rue de Turenne Schiltigheim","q":"Schiltigheim","la":48.612269,"lo":7.729207,"s":"PS","t":"A","sec":"FBN","ne":6,"sol":"Sol synthétique","f":1,"k":"ferme","h":["T1 A 02/03","T2 F 18/05","T3 F 25/08","T4 fermé"]},{"id":"S308","n":"SCHLUTHFELD Ecole Maternelle","a":"62, rue de Saint Dié","q":"Neudorf","la":48.568767,"lo":7.750987,"s":"PEE","t":"A","sec":"CVS","ne":3,"sol":"Copeaux de bois","hc":0.3,"k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T1 F 30/01","T2 F 20/04","T3 F 17/09","T4 A 19/10"]},{"id":"S309","n":"SCHNOKELOCH","a":"Schnokeloch (rue du)","q":"Montagne verte","la":48.574229,"lo":7.71233,"s":"EVN","t":"A","sec":"FBS","ne":3,"sol":"Copeaux de bois","hc":1.5,"k":"afaire","pm":"Mars, Juin, Déc","h":["T1 F 20/03","T2 F 05/06","T3 A 28/09"]},{"id":"S310","n":"SCHOEPFLIN Ecole Elementaire","a":"6, quai Schoepflin","q":"Centre","la":48.586542,"lo":7.748437,"s":"PEE","t":"A","sec":"FBN","ne":1,"sol":"Copeaux de bois","hc":0.3,"k":"fait","ty":"Annuel","dc":"12/11","dt":"12/11","h":["T1 F 18/02","T2 F 13/05","T3 F 26/08","T4 A 12/11"]},{"id":"S311","n":"SCHOEPFLIN Ecole Maternelle","a":"6, quai Schoepflin","q":"Centre","la":48.586542,"lo":7.748437,"s":"PEE","t":"A","sec":"FBN","ne":4,"sol":"Sol synthétique","hc":0.3,"k":"fait","ty":"Annuel","dc":"12/11","dt":"12/11","h":["T1 F 18/02","T2 F 13/05","T3 F 26/08","T4 A 12/11"]},{"id":"S312","n":"SCHONGAUER M Ecole Maternelle","a":"92, rue M. Schoengauer","q":"Elsau","la":48.563735,"lo":7.718854,"s":"PEE","t":"A","sec":"FBS","ne":5,"sol":"Sol synthétique","hc":0.3,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 A 03/02","T2 F 18/05","T3 F 26/08","T4 F 20/11"]},{"id":"S313","n":"SCHULMEISTER NORD I","a":"Rhin Tortu (rue du)","q":"Meinau","la":48.550126,"lo":7.759156,"s":"EVN","t":"A","sec":"FBS","ne":4,"sol":"Copeaux de bois","hc":1.44,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 25/02","T2 A 28/05","T3 F 06/08","T4 F 17/11"]},{"id":"S314","n":"SCHULMEISTER NORD II","a":"Rhin Tortu (rue du)","q":"Meinau","la":48.550126,"lo":7.759156,"s":"EVN","t":"A","sec":"FBS","ne":5,"sol":"Sable","hc":1.5,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 25/02","T2 A 28/05","T3 F 06/08","T4 F 17/11"]},{"id":"S315","n":"SCHULMEISTER SUD I","a":"Rhin Tortu (rue du)","q":"Meinau","la":48.550126,"lo":7.759156,"s":"EVN","t":"A","sec":"FBS","ne":5,"sol":"Sable","hc":2.0,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 25/02","T2 A 28/05","T3 F 06/08","T4 F 17/11"]},{"id":"S316","n":"SCHULMEISTER SUD II","a":"Rhin Tortu (rue du)","q":"Meinau","la":48.550126,"lo":7.759156,"s":"EVN","t":"A","sec":"FBS","ne":3,"sol":"Copeaux de bois","k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 25/02","T2 A 27/05","T3 F 06/08","T4 F 17/11"]},{"id":"S317","n":"SCHUMAN R Ecole Maternelle","a":"10, rue Vauban","q":"Esplanade","la":48.580354,"lo":7.77127,"s":"PEE","t":"A","sec":"CVS","ne":5,"sol":"Copeaux de bois","hc":0.3,"k":"fait","ty":"Fonctionnel","dc":"23/10","dt":"05/11","h":["T1 F 19/01","T2 A 20/04","T3 F 16/07","T4 F 23/10"]},{"id":"S318","n":"SCHWILGUE JB Ecole Maternelle","a":"20, rue de la Liepvrette","q":"Cité de l'Ill","la":48.617606,"lo":7.7728,"s":"PEE","t":"A","sec":"FBN","ne":4,"sol":"Sol synthétique","hc":0.3,"k":"fait","ty":"Fonctionnel","dc":"22/10","dt":"05/11","h":["T1 A 09/02","T2 F 12/05","T3 F 25/08","T4 F 22/10"]},{"id":"S319","n":"SOLANGE FERNEX Ecole Maternelle","a":"16, rue de l'Elbe","q":"Neudorf","la":48.572514,"lo":7.768001,"s":"PEE","t":"A","sec":"CVS","ne":6,"sol":"Sol synthétique","hc":0.3,"k":"fait","ty":"Annuel","dc":"22/10","dt":"27/10","h":["T1 F 30/01","T2 F 30/04","T3 F 20/07","T4 A 22/10"]},{"id":"S320","n":"SOLIGNAC","a":"Square du manège Solignac","q":"Meinau","la":48.551862,"lo":7.763385,"s":"EVN","t":"A","sec":"FBS","ne":1,"sol":"Copeaux de bois","hc":2.5,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 28/01","T2 F 27/04","T3 A 06/07","T4 F 17/11"]},{"id":"S321","n":"SOULTZ","a":"Rue de Soultz","q":"Neudorf","la":48.563163,"lo":7.777901,"s":"EVN","t":"A","sec":"CVS","ne":3,"sol":"Sol stabilisé","hc":2.5,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 F 28/01","T2 F 27/04","T3 A 01/07","T4 F 20/11"]},{"id":"S322","n":"SQUARE SOLIGNAC","a":"Square du manège Solignac","q":"Meinau","la":48.551862,"lo":7.763385,"s":"EVN","t":"A","sec":"FBS","ne":3,"sol":"Copeaux de bois","hc":0.6,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 28/01","T2 F 27/04","T3 A 06/07","T4 F 17/11"]},{"id":"S323","n":"SQUARE TOTZKE (square des halles)","a":"Rue des halles","q":"Centre-Ville","la":48.587891,"lo":7.741407,"s":"EVN","t":"A","sec":"FBN","ne":8,"sol":"Sol stabilisé","hc":2.57,"k":"fait","ty":"Annuel","dc":"09/11","dt":"12/11","h":["T1 F 25/02","T2 F 18/05","T3 F 26/08","T4 A 09/11"]},{"id":"S324","n":"SQUARE TOTZKE SPORT (square des halles)","a":"Rue des halles","q":"Centre-Ville","la":48.587571,"lo":7.74157,"s":"SPT","t":"T","sec":"FBN","ne":1,"sol":"Dallage","k":"fait","ty":"Annuel","dc":"09/11","dt":"12/11","h":["T4 A 09/11"]},{"id":"S325","n":"STARLETTE NORD","a":"Quartier Starlette","q":"Port du Rhin","la":48.574916,"lo":7.782943,"s":"EVN","t":"A","sec":"CVS","ne":3,"sol":"Copeaux de bois","hc":1.2,"k":"sans","h":["T1 F 12/03","T2 F 05/06","T3 F 17/09"]},{"id":"S326","n":"STARLETTE SUD","a":"Quartier Starlette","q":"Port du Rhin","la":48.572624,"lo":7.783464,"s":"EVN","t":"A","sec":"CVS","ne":5,"sol":"Copeaux de bois","hc":1.75,"k":"sans","h":["T1 F 12/03","T2 F 05/06","T3 F 17/09"]},{"id":"S327","n":"STARLETTE SUD SPORT","a":"4 Route du petit Rhin","q":"Starlette","la":48.572278,"lo":7.7835,"s":"SPT","t":"A","sec":"CVS","ne":2,"sol":"Gazon","k":"sans"},{"id":"S328","n":"STENGER BACHMANN Crèche","a":"2, rue de la Douane","q":"Centre","la":48.579162,"lo":7.749106,"s":"PEA","t":"A","sec":"CVN","ne":3,"sol":"Copeaux de bois","k":"fait","ty":"Fonctionnel","dc":"26/10","dt":"05/11","h":["T1 F 19/01","T2 A 07/05","T3 F 23/07","T4 F 26/10"]},{"id":"S329","n":"STOCKFELD Ecole Elementaire","a":"1, rue du Loriot","q":"Stockfeld","la":48.529294,"lo":7.770166,"s":"PEE","t":"A","sec":"FBN","ne":1,"sol":"Copeaux de bois","hc":0.3,"k":"fait","ty":"Fonctionnel","dc":"18/11","dt":"27/11","h":["T1 A 02/02","T2 F 29/04","T3 F 17/07","T4 F 18/11"]},{"id":"S330","n":"STOCKFELD Ecole Maternelle","a":"1, rue du Loriot","q":"Stockfeld","la":48.529294,"lo":7.770166,"s":"PEE","t":"A","sec":"FBS","ne":3,"sol":"Sol synthétique","hc":0.3,"k":"fait","ty":"Fonctionnel","dc":"18/11","dt":"19/11","h":["T1 A 02/02","T2 F 29/04","T3 F 17/07","T4 F 18/11"]},{"id":"S331","n":"STOLTZ JE","a":"5, rue Aloïse Stolz","q":"Bourse - Krutenau","la":48.575201,"lo":7.751123,"s":"PEM","t":"A","sec":"CVS","ne":1,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Annuel","dc":"02/11","dt":"05/11","h":["T1 F 30/01","T2 F 30/04","T3 F 23/07","T4 A 02/11"]},{"id":"S332","n":"STOSKOPF G Ecole Elementaire","a":"rue Colette","q":"Poteries","la":48.585629,"lo":7.699593,"s":"PEE","t":"A","sec":"FBN","ne":1,"sol":"Copeaux de bois","hc":0.3,"f":1,"k":"ferme","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 15/06","T3 fermé","T4 fermé"]},{"id":"S333","n":"STOSKOPF G Ecole Maternelle","a":"rue Colette","q":"Poteries","la":48.586092,"lo":7.699147,"s":"PEE","t":"A","sec":"FBN","ne":3,"sol":"Copeaux de bois","hc":1.7,"k":"afaire","pm":"Mars, Sept, Déc","h":["T1 F 13/03","T2 A 15/06","T3 F 15/09"]},{"id":"S334","n":"STURM Ecole Maternelle","a":"9, rue d'Upsal","q":"Esplanade","la":48.577891,"lo":7.777837,"s":"PEE","t":"A","sec":"CVS","ne":4,"sol":"Sol synthétique","hc":1.55,"k":"fait","ty":"Fonctionnel","dc":"23/10","dt":"05/11","h":["T1 F 19/01","T2 A 07/05","T3 F 16/07","T4 F 23/10"]},{"id":"S335","n":"TERRAIN JEUX ET AVENTURES","a":"Rue Fénelon","q":"Hautepierre","la":48.60094,"lo":7.694954,"s":"PS","t":"A","sec":"FBN","ne":4,"sol":"Sol synthétique","hc":0.95,"k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 17/02","T2 F 16/06","T3 F 14/09"]},{"id":"S336","n":"TIVOLI","a":"Schutzenberger (avenue)","q":"Wacken","la":48.59529,"lo":7.7599,"s":"EVN","t":"A","sec":"FBN","ne":7,"sol":"Gazon naturel","hc":1.3,"k":"fait","ty":"Annuel","dc":"12/11","dt":"12/11","h":["T1 F 16/02","T2 F 12/05","T3 F 14/08","T4 A 12/11"]},{"id":"S337","n":"TUILERIE JE","a":"13, quai des Tuileries","q":"Neudorf","la":48.567734,"lo":7.776121,"s":"PEM","t":"A","sec":"CVS","ne":9,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 F 20/01","T2 F 27/04","T3 A 06/07","T4 F 20/11"]},{"id":"S338","n":"TURBULETTE MA","a":"7, rue d'Istanbul","q":"Esplanade","la":48.575654,"lo":7.770406,"s":"PEA","t":"A","sec":"CVS","ne":2,"sol":"Gazon naturel","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"23/10","dt":"05/11","h":["T1 F 19/01","T2 A 21/04","T3 F 21/07","T4 F 23/10"]},{"id":"S339","n":"UNTERJAEGERHOF PARCOURS","a":"Unterjaegerhof","q":"Robertsau","la":48.620195,"lo":7.795531,"s":"SPT","t":"A","sec":"FBN","ne":11,"sol":"Sol stabilisé","k":"fait","ty":"Fonctionnel","dc":"24/11","dt":"27/11","h":["T3 A 17/08","T4 F 24/11"]},{"id":"S340","n":"VANNEAUX","a":"Vanneaux (rue des)","q":"Neudorf","la":48.554685,"lo":7.759513,"s":"EVN","t":"A","sec":"FBS","ne":1,"sol":"Copeaux de bois","hc":2.07,"k":"fait","ty":"Fonctionnel","dc":"17/11","dt":"19/11","h":["T1 F 25/02","T2 A 01/06","T3 F 12/08","T4 F 17/11"]},{"id":"S341","n":"VAUBAN Ecole Maternelle","a":"4, rue Louvain","q":"Conseil des XV","la":48.581091,"lo":7.778068,"s":"PEE","t":"A","sec":"CVN","ne":4,"sol":"Sol synthétique","hc":1.2,"k":"fait","ty":"Fonctionnel","dc":"22/10","dt":"05/11","h":["T1 A 09/02","T2 F 13/05","T3 F 14/08","T4 F 22/10"]},{"id":"S342","n":"VIEIL ARMAND SPORT","a":"Rue du Vieil Armand (Berges du Ziegelwasser)","q":"Neudorf","la":48.566593,"lo":7.777323,"s":"SPT","t":"T","sec":"CVS","ne":1,"sol":"Dallage","k":"fait","ty":"Annuel","dc":"22/10","dt":"27/10","h":["T4 A 22/10"]},{"id":"S343","n":"VIOLONISTES","a":"Violonistes (rue des)","q":"Neuhof","la":48.555359,"lo":7.771866,"s":"EVN","t":"A","sec":"FBS","ne":1,"sol":"Sol synthétique","hc":2.2,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 F 28/01","T2 F 27/04","T3 A 01/07","T4 F 23/11"]},{"id":"S344","n":"WACKEN Ecole Maternelle","a":"5, place du Bocage","q":"Wacken","la":48.59726,"lo":7.76626,"s":"PEE","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":0.95,"k":"fait","ty":"Fonctionnel","dc":"21/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 27/08","T4 F 21/10"]},{"id":"S345","n":"WACKEN HG","a":"4, rue du Jasmin","q":"Wacken","la":48.594652,"lo":7.76487,"s":"PEM","t":"A","sec":"FBN","ne":3,"sol":"Sol synthétique","hc":1.0,"k":"fait","ty":"Fonctionnel","dc":"21/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 19/08","T4 F 21/10"]},{"id":"S346","n":"WACKEN Piscine","a":"8, rue Pierre de Coubertin","q":"Wacken","la":48.598804,"lo":7.772226,"s":"PS","t":"A","sec":"FBN","ne":2,"sol":"Gazon naturel","hc":0.6,"f":1,"k":"ferme","ty":"Fonctionnel","dc":"21/10","dt":"05/11","pm":"Oct","h":["T1 A 23/03","T2 F 12/05","T3 F 14/08","T4 F 21/10"]},{"id":"S347","n":"WATTWILLER","a":"Place de Watwiller","q":"Neudorf","la":48.56036,"lo":7.78549,"s":"EVN","t":"A","sec":"CVS","ne":1,"sol":"Copeaux de bois","hc":2.4,"k":"fait","ty":"Fonctionnel","dc":"20/11","dt":"27/11","h":["T1 F 28/01","T2 F 27/04","T3 A 01/07","T4 F 20/11"]},{"id":"S348","n":"WURTZ Ecole Maternelle","a":"Impasse du Rieth","q":"Cronenbourg","la":48.600354,"lo":7.712072,"s":"PEE","t":"A","sec":"FBN","ne":4,"sol":"Copeaux de bois","k":"afaire","pm":"Juin, Sept, Déc","h":["T1 A 17/02","T2 F 10/06","T3 F 16/09"]},{"id":"S349","n":"ZIEGELAU","a":"Place de la Ziegelau","q":"Neudorf","la":48.563004,"lo":7.762942,"s":"EVN","t":"A","sec":"CVS","ne":3,"sol":"Copeaux de bois","hc":2.86,"k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T1 F 20/01","T2 F 28/04","T3 F 20/07","T4 A 19/10"]},{"id":"S350","n":"ZIEGELAU Ecole Maternelle","a":"12, rue de Rhinau","q":"Neudorf","la":48.564293,"lo":7.762479,"s":"PEE","t":"A","sec":"CVS","ne":2,"sol":"Sol synthétique","hc":1.55,"k":"fait","ty":"Annuel","dc":"19/10","dt":"27/10","h":["T1 F 20/01","T2 F 28/04","T3 F 20/07","T4 A 19/10"]},{"id":"S351","n":"ZIEGELGRABEN","a":"Aubépine (rue de l')","q":"Robertsau","la":48.608345,"lo":7.771059,"s":"EVN","t":"A","sec":"FBN","ne":4,"sol":"Copeaux de bois","hc":1.15,"k":"fait","ty":"Fonctionnel","dc":"29/10","dt":"05/11","h":["T1 F 16/02","T2 F 12/05","T3 A 06/08","T4 F 29/10"]},{"id":"S352","n":"ZIEGELWASSER Ecole Maternelle","a":"1, rue de Bergerac","q":"Neudorf","la":48.552023,"lo":7.761595,"s":"PEE","t":"A","sec":"FBS","ne":6,"sol":"Sol synthétique","hc":1.55,"k":"fait","ty":"Fonctionnel","dc":"23/11","dt":"27/11","h":["T1 F 30/01","T2 F 30/04","T3 A 06/07","T4 F 23/11"]}];
+
+const SVC = {
+  EVN:{l:'EVN',c:'#4caf50'}, SPT:{l:'Sport EVN',c:'#ff9800'}, PEE:{l:'Écoles PEE',c:'#ab47bc'},
+  PEM:{l:'PEM',c:'#ec407a'}, PEA:{l:'PEA',c:'#26c6da'}, PS:{l:'Patrim. sportif',c:'#a1887f'}, SSJ:{l:'SSJ',c:'#ef5350'}
+};
+const ST = {
+  afaire:{l:'À faire',c:'#ff5252'}, fait:{l:'Fait',c:'#66bb6a'}, sans:{l:'Pas de ctrl T4',c:'#90a4ae'}, ferme:{l:'Fermé',c:'#5c5c5c'}
+};
+const RADII = [250,500,1000,2000];
+const TOUR_KEY='evn_aires_tournee_v1', DONE_KEY='evn_aires_tournee_faits_v1';
+const OSRM_URL='https://router.project-osrm.org/route/v1/driving/';
+const FAV_KEY='evn_aires_favoris_v2', OLD_FAV_KEY='evn_aires_favoris_v1', STATE_KEY='evn_aires_state_v2';
+
+// ── ÉTAT ───────────────────────────────────────────────
+const st = (()=>{ try{return JSON.parse(localStorage.getItem(STATE_KEY)||'{}');}catch(e){return {};} })();
+let currentFilter = st.filter || 'ALL';
+let hideClosed = st.hideClosed !== false;
+let currentTab = st.tab || 'map';
+let proxRadius = st.radius || 500;
+let colorMode = st.colorMode || 'svc';
+let tourStart = st.tourStart || 'me';
+let tour = (()=>{ try{ return JSON.parse(localStorage.getItem(TOUR_KEY)||'[]').filter(id=>SITES.some(s=>s.id===id)); }catch(e){ return []; } })();
+let tourLayer = null, tourOpen = false, clearArmed = false;
+let done = (()=>{ try{ return new Set(JSON.parse(localStorage.getItem(DONE_KEY)||'[]').filter(id=>tour.includes(id))); }catch(e){ return new Set(); } })();
+let route = null, wakeLock = null, wakeWanted = false;
+let watchId = null, firstFix = true, lastRefresh = 0, accCircle = null;
+let sortByDist = false, userPos = null, map = null, markerLayer = null, userMarker = null;
+let proxCenter = null, proxCircle = null, proxIds = new Set();
+const markers = {};
+
+function saveState(){
+  try{ localStorage.setItem(STATE_KEY, JSON.stringify({filter:currentFilter, tab:currentTab, hideClosed, radius:proxRadius, colorMode, tourStart})); }catch(e){}
+}
+
+// Favoris (par ID). Reprise automatique des favoris de l'ancienne version (clé nom|lat|lon).
+const favs = (()=>{
+  try{
+    const v2 = localStorage.getItem(FAV_KEY);
+    if(v2) return new Set(JSON.parse(v2));
+    const old = JSON.parse(localStorage.getItem(OLD_FAV_KEY)||'[]');
+    const ids = old.map(k=>{ const n=k.split('|')[0].trim(); const s=SITES.find(x=>x.n===n); return s && s.id; }).filter(Boolean);
+    localStorage.setItem(FAV_KEY, JSON.stringify(ids));
+    return new Set(ids);
+  }catch(e){ return new Set(); }
+})();
+function saveFavs(){ try{ localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); }catch(e){} }
+const byId = id => SITES.find(s=>s.id===id);
+function toggleFav(id){
+  favs.has(id) ? favs.delete(id) : favs.add(id);
+  saveFavs(); refresh();
+  if(map && markers[id] && markers[id].isPopupOpen()) markers[id].setPopupContent(popupHTML(byId(id)));
+}
+
+// ── OUTILS ─────────────────────────────────────────────
+const esc = t => String(t??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const svcColor = s => (SVC[s]||{c:'#4a9eff'}).c;
+const svcLabel = s => (SVC[s]||{l:s}).l;
+const dotColor = s => colorMode==='t4' ? ST[s.k].c : (s.f ? '#777' : svcColor(s.s));
+function t4Text(s){
+  if(s.k==='fait') return 'T4 fait'+(s.dc?' le '+s.dc:'')+(s.ty?' ('+s.ty.toLowerCase()+')':'')+(s.dt?' · transmis le '+s.dt:'');
+  if(s.k==='afaire') return 'T4 à faire'+(s.ty?' ('+s.ty.toLowerCase()+')':'')+(s.pm?' · prévu : '+s.pm:'');
+  if(s.k==='ferme') return 'Site fermé au T4';
+  return 'Pas de contrôle prévu au T4';
+}
+function haversine(lat1,lon1,lat2,lon2){
+  const R=6371000,p1=lat1*Math.PI/180,p2=lat2*Math.PI/180,dp=(lat2-lat1)*Math.PI/180,dl=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+const fmtDist = d => d<1000 ? Math.round(d)+' m' : (d/1000).toFixed(1).replace('.',',')+' km';
+const walkMin = d => Math.max(1,Math.round(d*1.3/80)); // ≈ 4,8 km/h, détour de rue +30 %
+const gmUrl = s => `https://www.google.com/maps/dir/?api=1&destination=${s.la},${s.lo}&travelmode=driving`;
+const wazeUrl = s => `https://waze.com/ul?ll=${s.la},${s.lo}&navigate=yes`;
+
+// ── FILTRES ────────────────────────────────────────────
+function buildFilters(){
+  const f = document.getElementById('filters');
+  const chips = [['ALL','Tous','#4a9eff'], ...Object.entries(SVC).map(([k,v])=>[k,v.l,v.c]), ['FAV','★ Favoris','#ffd54f']];
+  f.innerHTML = chips.map(([k,l,c])=>`<button class="ftag${k===currentFilter?' on':''}" style="--c:${c}" data-f="${k}">${l}</button>`).join('')
+    + `<button class="ftag${hideClosed?' on':''}" style="--c:#ef5350" id="closedChip">Masquer fermés</button>`
+    + `<button class="ftag${colorMode==='t4'?' on':''}" style="--c:#66bb6a" id="colorChip">🎨 Couleur T4</button>`;
+  f.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
+    currentFilter=b.dataset.f;
+    f.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('on',x===b));
+    saveState(); refresh();
+  });
+  document.getElementById('closedChip').onclick=function(){
+    hideClosed=!hideClosed; this.classList.toggle('on',hideClosed); saveState(); refresh();
+  };
+  document.getElementById('colorChip').onclick=function(){
+    colorMode = colorMode==='t4' ? 'svc' : 't4'; this.classList.toggle('on',colorMode==='t4'); saveState(); refresh();
+  };
+}
+
+function getFiltered(){
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const sec = document.getElementById('secSel').value;
+  const stf = document.getElementById('stSel').value;
+  let list = SITES.filter(s=>{
+    if(stf && s.k!==stf) return false;
+    if(hideClosed && s.f && stf!=='ferme') return false;
+    if(currentFilter==='FAV'){ if(!favs.has(s.id)) return false; }
+    else if(currentFilter!=='ALL' && s.s!==currentFilter) return false;
+    if(sec && s.sec!==sec) return false;
+    if(!q) return true;
+    return [s.n,s.a,s.q,s.id,s.sec].some(v=>v && v.toLowerCase().includes(q));
+  });
+  if(sortByDist && userPos) list.sort((a,b)=>haversine(userPos.lat,userPos.lon,a.la,a.lo)-haversine(userPos.lat,userPos.lon,b.la,b.lo));
+  else list.sort((a,b)=>a.n.localeCompare(b.n,'fr'));
+  return list;
+}
+
+function refresh(){
+  const shown = getFiltered();
+  document.getElementById('cptSites').textContent = shown.length;
+  if(currentTab==='map') renderMap(shown); else renderList(shown);
+  renderLegend(shown);
+  if(tourOpen) renderTour(); else drawTour();
+  if(proxCenter) renderProx();
+}
+
+// ── CARTE ──────────────────────────────────────────────
+function initMap(){
+  map = L.map('map',{zoomControl:false, preferCanvas:true}).setView([48.5734,7.7521],13);
+  const FONDS = [
+    ['https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap'],
+    ['https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png','© OpenStreetMap France'],
+    ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}','© Esri']
+  ];
+  let iFond=0, couche=null, erreurs=0;
+  (function poserFond(){
+    if(couche) map.removeLayer(couche);
+    erreurs=0;
+    couche=L.tileLayer(FONDS[iFond][0],{maxZoom:19,attribution:FONDS[iFond][1]}).addTo(map);
+    couche.on('tileerror',()=>{ if(++erreurs>=4 && iFond<FONDS.length-1){ iFond++; poserFond(); } });
+  })();
+  L.control.zoom({position:'bottomright'}).addTo(map);
+  const Recentrer = L.Control.extend({onAdd(){
+    const b = L.DomUtil.create('button','recenter'); b.innerHTML='🎯'; b.title='Centrer sur ma position';
+    L.DomEvent.disableClickPropagation(b); b.onclick = recenter; return b; }});
+  new Recentrer({position:'bottomright'}).addTo(map);
+  markerLayer = L.layerGroup().addTo(map);
+}
+
+function markerStyle(s){
+  const inProx = proxIds.has(s.id), fav = favs.has(s.id);
+  return {
+    radius: inProx ? 8 : (fav ? 7 : 6),
+    color: fav ? '#ffd54f' : (inProx ? '#ffffff' : 'rgba(255,255,255,.7)'),
+    weight: fav || inProx ? 3 : 1.5,
+    fillColor: dotColor(s),
+    fillOpacity: s.f ? .6 : .95
+  };
+}
+
+function renderMap(shown){
+  if(!map) return;
+  markerLayer.clearLayers();
+  (shown||getFiltered()).forEach(s=>{
+    let m = markers[s.id];
+    if(!m){
+      m = L.circleMarker([s.la,s.lo], markerStyle(s));
+      m.bindPopup(()=>popupHTML(s),{maxWidth:270});
+      m.bindTooltip(s.n,{direction:'top',offset:[0,-6]});
+      markers[s.id]=m;
+    } else m.setStyle(markerStyle(s)).setRadius(markerStyle(s).radius);
+    markerLayer.addLayer(m);
+  });
+}
+
+function popupHTML(s){
+  const c = svcColor(s.s), fav = favs.has(s.id);
+  const meta = [s.id, s.t==='T'?'Terrain sportif':'Aire de jeux', s.sec].filter(Boolean).join(' · ');
+  const b = [`<span class="badge" style="background:${c}33;color:${c}">${svcLabel(s.s)}</span>`];
+  if(s.ne) b.push(`<span class="badge">${s.ne} équip.</span>`);
+  if(s.sol) b.push(`<span class="badge">${esc(s.sol)}</span>`);
+  if(s.hc) b.push(`<span class="badge">HC ${String(s.hc).replace('.',',')} m</span>`);
+  if(s.f) b.push(`<span class="badge ferme">Site fermé</span>`);
+  const kc = ST[s.k].c, intour = tour.includes(s.id);
+  return `<div class="lpop">
+    <h3>${esc(s.n)}</h3><div class="meta">${esc(meta)}</div>
+    <div class="adr">${esc(s.a)}${s.q?'<br><small>'+esc(s.q)+'</small>':''}</div>
+    <div class="badges">${b.join('')}</div>
+    <div class="badges"><span class="badge k" style="background:${kc}33;color:${kc}">${esc(t4Text(s))}</span></div>
+    ${s.h?`<div class="hist">${esc(s.h.join(' · '))}</div>`:''}
+    <div class="navbtns">
+      <a class="navbtn gm" href="${gmUrl(s)}" target="_blank" rel="noopener">📍 Maps</a>
+      <a class="navbtn waze" href="${wazeUrl(s)}" target="_blank" rel="noopener">🚗 Waze</a>
+      <button class="navbtn favbtn" onclick="toggleFav('${s.id}')">${fav?'★':'☆'}</button>
+      <button class="navbtn prox" style="flex-basis:48%" onclick="proxFromSite('${s.id}')">📏 Aires proches</button>
+      <button class="navbtn tour${intour?' on':''}" style="flex-basis:48%" onclick="toggleTour('${s.id}')">${intour?'✓ Dans la tournée':'🧭 + Tournée'}</button>
+    </div></div>`;
+}
+
+function focusSite(id, zoom){
+  const s = byId(id); if(!s) return;
+  if(currentTab!=='map') showTab('map');
+  setTimeout(()=>{
+    map.setView([s.la,s.lo], zoom||Math.max(map.getZoom(),16));
+    if(!markers[s.id] || !markerLayer.hasLayer(markers[s.id])){ // site masqué par un filtre : on l'affiche quand même
+      renderMap(); if(!markers[s.id]){ const m=L.circleMarker([s.la,s.lo],markerStyle(s)).bindPopup(()=>popupHTML(s),{maxWidth:270}); markers[s.id]=m; }
+      markerLayer.addLayer(markers[s.id]);
+    }
+    markers[s.id].openPopup();
+  },80);
+}
+
+// ── LISTE ──────────────────────────────────────────────
+function renderList(shown){
+  const ctr=document.getElementById('siteList'), nr=document.getElementById('noResult');
+  if(!shown.length){ ctr.innerHTML=''; nr.style.display='block'; return; }
+  nr.style.display='none';
+  ctr.innerHTML = shown.map(s=>{
+    const c=svcColor(s.s), fav=favs.has(s.id);
+    const dist = userPos ? fmtDist(haversine(userPos.lat,userPos.lon,s.la,s.lo)) : '';
+    return `<div class="site-card${s.f?' closed':''}" onclick="focusSite('${s.id}',17)">
+      <div class="card-head">
+        <div class="card-dot" style="background:${dotColor(s)}"></div>
+        <div class="card-info"><div class="card-nom">${esc(s.n)}${s.f?' <small style="color:#ef5350">(fermé)</small>':''}</div>
+          <div class="card-adr">${esc(s.id)} · ${esc(s.a)}</div></div>
+        ${dist?`<div class="card-dist">${dist}</div>`:''}
+      </div>
+      <div class="card-foot">
+        <span class="card-svc" style="background:${c}33;color:${c}">${svcLabel(s.s)}</span>
+        ${colorMode==='t4'?`<span class="card-svc" style="background:${ST[s.k].c}33;color:${ST[s.k].c}">${ST[s.k].l}</span>`:''}
+        <span class="card-q">${esc([s.sec,s.q].filter(Boolean).join(' · '))}</span>
+        <div class="card-actions">
+          <button class="card-btn fav${fav?' on':''}" onclick="event.stopPropagation();toggleFav('${s.id}')">${fav?'★':'☆'}</button>
+          <button class="card-btn" title="Aires proches" onclick="event.stopPropagation();proxFromSite('${s.id}')">📏</button>
+          <button class="card-btn tour${tour.includes(s.id)?' on':''}" title="Ajouter à la tournée" onclick="event.stopPropagation();toggleTour('${s.id}')">🧭</button>
+          <a class="card-btn" href="${gmUrl(s)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">🚗</a>
+        </div>
+      </div></div>`;
+  }).join('');
+}
+
+// ── AIRES PROCHES ──────────────────────────────────────
+function proxFromSite(id){
+  const s=byId(id); if(!s) return;
+  proxCenter={la:s.la, lo:s.lo, id:s.id, label:s.n};
+  openProx();
+}
+function proxFromMe(){
+  if(!userPos) return;
+  proxCenter={la:userPos.lat, lo:userPos.lon, id:null, label:'ma position'};
+  openProx();
+}
+function openProx(){
+  if(currentTab!=='map') showTab('map');
+  if(tourOpen) closeTour(true);
+  document.getElementById('proxPanel').classList.add('open');
+  if(map) map.closePopup();
+  renderProx(true);
+}
+function closeProx(){
+  proxCenter=null; proxIds=new Set();
+  document.getElementById('proxPanel').classList.remove('open');
+  if(proxCircle){ proxCircle.remove(); proxCircle=null; }
+  refresh();
+}
+function setRadius(r){ proxRadius=r; saveState(); renderProx(true); }
+
+function renderProx(fit){
+  const c=proxCenter; if(!c) return;
+  document.getElementById('proxTitle').textContent = '📏 Autour de ' + c.label;
+  document.getElementById('proxRadius').innerHTML = RADII.map(r=>`<button class="rbtn${r===proxRadius?' on':''}" onclick="setRadius(${r})">${fmtDist(r)}</button>`).join('');
+  // On garde les filtres service / secteur / fermés, mais pas la recherche texte
+  const sec=document.getElementById('secSel').value;
+  const near = SITES.filter(s=>s.id!==c.id)
+    .filter(s=>!(hideClosed && s.f && document.getElementById('stSel').value!=='ferme'))
+    .filter(s=>!document.getElementById('stSel').value || s.k===document.getElementById('stSel').value)
+    .filter(s=>currentFilter==='ALL' || (currentFilter==='FAV'?favs.has(s.id):s.s===currentFilter))
+    .filter(s=>!sec || s.sec===sec)
+    .map(s=>({s,d:haversine(c.la,c.lo,s.la,s.lo)}))
+    .filter(x=>x.d<=proxRadius).sort((a,b)=>a.d-b.d);
+  proxIds = new Set(near.map(x=>x.s.id));
+  const pl=document.getElementById('proxList');
+  pl.innerHTML = near.length ? near.map(({s,d})=>`<div class="prow${s.f?' closed':''}" onclick="focusSite('${s.id}')">
+      <span class="card-dot" style="background:${dotColor(s)}"></span>
+      <div class="pn"><b>${esc(s.n)}</b><small>${esc(s.id)} · ${svcLabel(s.s)}${s.sec?' · '+s.sec:''} · T4 ${ST[s.k].l.toLowerCase()}</small></div>
+      <div class="pd">${fmtDist(d)}<small>≈ ${walkMin(d)} min à pied</small></div></div>`).join('')
+    : `<div id="proxEmpty">Aucune aire dans un rayon de ${fmtDist(proxRadius)}.</div>`;
+  if(map){
+    if(proxCircle) proxCircle.remove();
+    proxCircle = L.circle([c.la,c.lo],{radius:proxRadius,color:'#4a9eff',weight:1.5,fillOpacity:.06,interactive:false}).addTo(map);
+    renderMap();
+    if(fit) map.fitBounds(proxCircle.getBounds(),{paddingTopLeft:[10,10],paddingBottomRight:[10,Math.round(map.getSize().y*0.5)]});
+  }
+}
+
+// ── LÉGENDE CONTRÔLE T4 ───────────────────────────────
+function renderLegend(shown){
+  const lg=document.getElementById('legend');
+  if(colorMode!=='t4'){ lg.style.display='none'; return; }
+  const n={}; shown.forEach(s=>n[s.k]=(n[s.k]||0)+1);
+  const cur=document.getElementById('stSel').value;
+  lg.innerHTML='<div class="t">Contrôles T4</div>'+Object.entries(ST).map(([k,v])=>
+    `<div onclick="pickStatus('${k}')" style="${cur&&cur!==k?'opacity:.4':''}"><i style="background:${v.c}"></i>${v.l} <b>${n[k]||0}</b></div>`).join('');
+  lg.style.display='block';
+}
+function pickStatus(k){ const el=document.getElementById('stSel'); el.value = el.value===k ? '' : k; refresh(); }
+
+// ── TOURNÉE ────────────────────────────────────────────
+const ROAD = 1.3; // distance à vol d'oiseau × 1,3 ≈ distance par la route
+const remaining = () => tour.filter(id=>!done.has(id));
+function saveTour(){ try{ localStorage.setItem(TOUR_KEY, JSON.stringify(tour)); localStorage.setItem(DONE_KEY, JSON.stringify([...done])); }catch(e){} }
+function updTourBtn(){ const n=done.size; document.getElementById('tourBtn').textContent = `🧭 Tournée (${tour.length})${n?' ✓'+n:''}`; }
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('show'),2600); }
+function toggleTour(id){
+  const i=tour.indexOf(id);
+  if(i>=0){ tour.splice(i,1); done.delete(id); } else tour.push(id);
+  saveTour(); updTourBtn(); refresh();
+  if(map && markers[id] && markers[id].isPopupOpen()) markers[id].setPopupContent(popupHTML(byId(id)));
+}
+function addShownToTour(){
+  const add = getFiltered().filter(s=>!s.f && !tour.includes(s.id)).map(s=>s.id);
+  const room = Math.max(0, 40 - tour.length);
+  tour.push(...add.slice(0, room));
+  saveTour(); updTourBtn(); renderTour(true);
+  toast(add.length>room ? `Limite de 40 sites : ${add.length-room} non ajoutés` : `${add.length} site${add.length>1?'s':''} ajouté${add.length>1?'s':''}`);
+}
+function moveStop(i,d){ const j=i+d; if(j<0||j>=tour.length) return; [tour[i],tour[j]]=[tour[j],tour[i]]; saveTour(); renderTour(); }
+function removeStop(i){ done.delete(tour[i]); tour.splice(i,1); saveTour(); updTourBtn(); refresh(); }
+function toggleDone(id){
+  done.has(id) ? done.delete(id) : done.add(id); saveTour(); updTourBtn(); renderTour();
+  if(!remaining().length && tour.length) toast('🎉 Tournée terminée');
+}
+function resetDone(){ done.clear(); saveTour(); updTourBtn(); renderTour(); }
+function clearTour(){
+  if(!clearArmed){ clearArmed=true; renderTour(); setTimeout(()=>{ clearArmed=false; if(tourOpen) renderTour(); },3000); return; }
+  clearArmed=false; tour=[]; done.clear(); route=null; saveTour(); updTourBtn(); refresh();
+}
+function setTourStart(v){ tourStart=v; saveState(); renderTour(); }
+function startPoint(){ return (tourStart==='me' && userPos) ? {la:userPos.lat, lo:userPos.lon} : null; }
+const dd = (a,b) => haversine(a.la,a.lo,b.la,b.lo);
+const fmtMin = m => m<60 ? Math.max(1,Math.round(m))+' min' : Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0');
+
+// Ordre optimisé des sites restants : plus proche voisin puis 2-opt. Les sites déjà faits restent en tête.
+function optimizeTour(){
+  const doneIds = tour.filter(id=>done.has(id)), pts = remaining().map(byId);
+  const start = startPoint() || (doneIds.length ? byId(doneIds[doneIds.length-1]) : null);
+  if(pts.length < (start?2:3)){ toast('Pas assez de sites restants à ordonner'); return; }
+  let rest = pts.slice(), path = [];
+  let cur = start || rest.shift(); if(!start) path.push(cur);
+  while(rest.length){
+    let bi=0, bd=Infinity;
+    rest.forEach((p,i)=>{ const d=dd(cur,p); if(d<bd){bd=d;bi=i;} });
+    cur = rest.splice(bi,1)[0]; path.push(cur);
+  }
+  const full = start ? [start, ...path] : path;
+  let improved=true, guard=0;
+  while(improved && guard++<200){
+    improved=false;
+    for(let i=1;i<full.length-1;i++) for(let k=i+1;k<full.length;k++){
+      const a=full[i-1], b=full[i], c=full[k], d=full[k+1];
+      const before = dd(a,b) + (d?dd(c,d):0), after = dd(a,c) + (d?dd(b,d):0);
+      if(after < before - 1){ full.splice(i, k-i+1, ...full.slice(i,k+1).reverse()); improved=true; }
+    }
+  }
+  tour = doneIds.concat((start ? full.slice(1) : full).map(p=>p.id));
+  saveTour(); renderTour(true); toast('⚡ Ordre optimisé');
+}
+
+// Kilomètres et temps réels par la route (serveur OSRM, gratuit, sans clé)
+const routeKey = () => (startPoint()?'me|':'') + remaining().join(',');
+const routeOk = () => !!(route && route.geo && route.key===routeKey());
+async function roadRoute(){
+  const s=startPoint(), ids=remaining(), all=(s?[s]:[]).concat(ids.map(byId));
+  if(all.length<2){ toast(tourStart==='me' && !userPos ? 'Activez 📍 ou ajoutez au moins 2 sites' : 'Il faut au moins 2 points'); return; }
+  const key=routeKey(); route={key, busy:true}; renderTour();
+  try{
+    const u = OSRM_URL + all.map(p=>p.lo.toFixed(6)+','+p.la.toFixed(6)).join(';') + '?overview=full&geometries=geojson';
+    const r = await fetch(u); if(!r.ok) throw new Error('HTTP '+r.status);
+    const j = await r.json(); if(j.code!=='Ok') throw new Error(j.code);
+    const rt=j.routes[0], off=s?0:1, legs={};
+    rt.legs.forEach((l,k)=>{ legs[ids[k+off]]={d:l.distance, t:l.duration/60}; });
+    route={key, km:rt.distance, min:rt.duration/60, legs, geo:rt.geometry.coordinates.map(c=>[c[1],c[0]])};
+    toast(`🛣 ${fmtDist(route.km)} · ${fmtMin(route.min)} en voiture`);
+  }catch(e){ route=null; toast('Itinéraire routier indisponible (réseau ?)'); }
+  if(tourOpen) renderTour(true); else drawTour();
+}
+
+// Partage de la liste (SMS, mail, WhatsApp…) ou copie
+async function shareTour(){
+  const txt = 'Tournée aires de jeux – '+tour.length+' sites\n' + tour.map(byId).map((s,i)=>
+    `${i+1}. ${done.has(s.id)?'✓ ':''}${s.n} (${s.id}) – ${s.a}\n   ${gmUrl(s)}`).join('\n');
+  if(navigator.share){ try{ await navigator.share({title:'Tournée aires de jeux', text:txt}); return; }catch(e){ if(e.name==='AbortError') return; } }
+  try{ await navigator.clipboard.writeText(txt); toast('📋 Liste copiée'); }catch(e){ toast('Partage impossible sur cet appareil'); }
+}
+
+// Garder l'écran allumé pendant la tournée
+async function reqWake(){
+  try{
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', ()=>{ wakeLock=null; });
+  }catch(e){ wakeLock=null; wakeWanted=false; toast("Impossible de garder l'écran allumé"); }
+  if(tourOpen) renderTour();
+}
+async function toggleWake(){
+  if(wakeWanted){ wakeWanted=false; if(wakeLock){ try{ await wakeLock.release(); }catch(e){} } wakeLock=null; renderTour(); toast('Écran : veille normale'); return; }
+  wakeWanted=true; await reqWake(); if(wakeWanted) toast('☀ Écran maintenu allumé');
+}
+document.addEventListener('visibilitychange', ()=>{ if(wakeWanted && !wakeLock && document.visibilityState==='visible') reqWake(); });
+
+// Navigation : prochain site non fait + liens Google Maps pour les sites restants
+function tourLinks(){
+  const pts = remaining().map(byId); if(!pts.length) return [];
+  const nx = pts[0], out = [
+    {l:`▶ Prochain : n°${tour.indexOf(nx.id)+1} ${nx.n}`, u:gmUrl(nx), c:'next'},
+    {l:'🚗 Waze', u:wazeUrl(nx), c:'waze'}];
+  if(pts.length<2) return out;
+  const ll = p => p.la+','+p.lo, fromMe = tourStart==='me', chunks=[];
+  let prev = fromMe ? null : pts[0], i = fromMe ? 0 : 1;
+  while(i < pts.length){
+    const chunk = pts.slice(i, i+10), dest = chunk[chunk.length-1], wp = chunk.slice(0,-1);
+    let u = `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${ll(dest)}`;
+    if(prev) u += `&origin=${ll(prev)}`;
+    if(wp.length) u += `&waypoints=${encodeURIComponent(wp.map(ll).join('|'))}`;
+    chunks.push({l:`🗺 ${prev ? 'n°'+(tour.indexOf(prev.id)+1) : 'Ma position'} → n°${tour.indexOf(dest.id)+1}`, u});
+    prev = dest; i += 10;
+  }
+  if(chunks.length===1) chunks[0].l='🗺 Tous les sites restants (Maps)';
+  return out.concat(chunks);
+}
+
+function openTour(){
+  if(currentTab!=='map') showTab('map');
+  if(proxCenter) closeProx();
+  tourOpen=true; document.getElementById('tourPanel').classList.add('open');
+  if(map) map.closePopup();
+  renderTour(true);
+}
+function closeTour(keepDrawing){
+  tourOpen=false; document.getElementById('tourPanel').classList.remove('open');
+  if(!keepDrawing) drawTour();
+}
+
+function renderTour(fit){
+  const pts = tour.map(byId), start = startPoint(), ok = routeOk();
+  const rem = remaining().map(byId), nDone = pts.length - rem.length;
+  const doneIds = tour.filter(id=>done.has(id));
+  let from = start || (doneIds.length ? byId(doneIds[doneIds.length-1]) : null), tot = 0;
+  const legs = {};
+  rem.forEach(p=>{ const d = from ? dd(from,p)*ROAD : 0; legs[p.id]={d, est:true}; tot+=d; from=p; });
+  if(ok) Object.assign(legs, route.legs);
+  let title = pts.length ? `🧭 ${pts.length} site${pts.length>1?'s':''}` + (nDone?` · ✓ ${nDone}`:'') : '🧭 Tournée vide';
+  if(rem.length) title += ok ? ` · 🛣 ${fmtDist(route.km)} · ${fmtMin(route.min)}` : ` · ≈ ${fmtDist(tot)}`;
+  else if(pts.length) title += ' · 🎉 terminée';
+  document.getElementById('tourTitle').textContent = title;
+  const busy = route && route.busy && route.key===routeKey();
+  document.getElementById('tourTools').innerHTML = `
+    <select onchange="setTourStart(this.value)">
+      <option value="me"${tourStart==='me'?' selected':''}>Départ : ma position${userPos?'':' (📍 à activer)'}</option>
+      <option value="first"${tourStart==='first'?' selected':''}>Départ : 1er site</option>
+    </select>
+    <button onclick="optimizeTour()">⚡ Optimiser</button>
+    ${rem.length?`<button onclick="roadRoute()"${busy?' disabled':''}>${busy?'⏳ Calcul…':(ok?'🛣 Route ✓':'🛣 Km réels')}</button>`:''}
+    <button onclick="addShownToTour()" title="Ajoute les sites actuellement affichés (filtres en cours)">＋ Sites affichés</button>
+    ${pts.length?`<button onclick="shareTour()">📤 Partager</button>`:''}
+    ${('wakeLock' in navigator)?`<button class="${wakeWanted?'on':''}" onclick="toggleWake()">${wakeWanted?'☀ Écran allumé ✓':'☀ Écran allumé'}</button>`:''}
+    ${nDone?`<button onclick="resetDone()">↺ Tout décocher</button>`:''}
+    ${pts.length?`<button class="warn" onclick="clearTour()">${clearArmed?'Confirmer ?':'🗑 Vider'}</button>`:''}`;
+  document.getElementById('tourLinks').innerHTML = tourLinks().map(x=>`<a class="${x.c||''}" href="${x.u}" target="_blank" rel="noopener">${esc(x.l)}</a>`).join('');
+  document.getElementById('tourList').innerHTML = pts.length ? pts.map((s,i)=>{
+      const isD = done.has(s.id), lg = legs[s.id];
+      const legTxt = (!isD && lg && lg.d) ? ' · +'+(lg.est?'≈ ':'')+fmtDist(lg.d)+(lg.t?' · '+fmtMin(lg.t):'') : '';
+      return `<div class="trow${isD?' done':''}">
+      <button class="tchk" onclick="toggleDone('${s.id}')" title="Marquer comme fait">${isD?'✓':''}</button>
+      <span class="tnum">${i+1}</span>
+      <div class="pn" onclick="focusSite('${s.id}')"><b>${esc(s.n)}</b>
+        <small><span style="color:${ST[s.k].c}">● ${ST[s.k].l}</span> · ${esc(s.id)} · ${svcLabel(s.s)}${legTxt}</small></div>
+      <button class="tbtn" onclick="moveStop(${i},-1)">▲</button>
+      <button class="tbtn" onclick="moveStop(${i},1)">▼</button>
+      <button class="tbtn" onclick="removeStop(${i})">✕</button></div>`; }).join('')
+    : `<div id="proxEmpty">Ajoutez des sites avec 🧭 dans une fiche ou la liste,<br>ou filtrez (ex. T4 « À faire » + secteur) puis « ＋ Sites affichés ».<br><br>Sur place, cochez ○ chaque site fait : « ▶ Prochain » guide vers le suivant.</div>`;
+  drawTour(fit);
+}
+
+function drawTour(fit){
+  if(!map) return;
+  if(tourLayer) tourLayer.remove();
+  tourLayer = null;
+  if(!tour.length) return;
+  tourLayer = L.layerGroup().addTo(map);
+  const pts = tour.map(byId), start = startPoint(), rem = remaining().map(byId);
+  if(routeOk()) L.polyline(route.geo,{color:'#4a9eff',weight:4,opacity:.85,interactive:false}).addTo(tourLayer);
+  else {
+    const line = (start ? [[start.la,start.lo]] : []).concat(rem.map(p=>[p.la,p.lo]));
+    if(line.length>1) L.polyline(line,{color:'#4a9eff',weight:3,opacity:.8,dashArray:'6 6',interactive:false}).addTo(tourLayer);
+  }
+  pts.forEach((p,i)=>{
+    const isD = done.has(p.id);
+    L.marker([p.la,p.lo],{icon:L.divIcon({className:'',html:`<div class="tnumIcon${isD?' done':''}" style="width:22px;height:22px">${isD?'✓':i+1}</div>`,iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:isD?500:1000})
+      .on('click',()=>focusSite(p.id)).addTo(tourLayer);
+  });
+  if(fit && tourOpen){
+    const b = L.latLngBounds(pts.map(p=>[p.la,p.lo])); if(start) b.extend([start.la,start.lo]);
+    map.fitBounds(b,{paddingTopLeft:[20,20],paddingBottomRight:[20,Math.round(map.getSize().y*0.5)],maxZoom:16});
+  }
+}
+
+// ── RECHERCHE, TRI, ONGLETS ────────────────────────────
+document.getElementById('searchInput').addEventListener('input',refresh);
+document.getElementById('secSel').addEventListener('change',refresh);
+document.getElementById('stSel').addEventListener('change',refresh);
+function clearSearch(){ ['searchInput','secSel','stSel'].forEach(i=>document.getElementById(i).value=''); refresh(); }
+function toggleSort(){
+  if(!userPos){ document.getElementById('locStatus').textContent='Activez 📍 pour trier par distance'; return; }
+  sortByDist=!sortByDist;
+  const b=document.getElementById('sortBtn'); b.textContent=sortByDist?'Proximité':'A-Z'; b.classList.toggle('on',sortByDist);
+  refresh();
+}
+function showTab(tab){
+  currentTab=tab; saveState();
+  document.getElementById('mapView').style.display = tab==='map'?'block':'none';
+  document.getElementById('listView').style.display = tab==='list'?'block':'none';
+  document.getElementById('tabMap').classList.toggle('active',tab==='map');
+  document.getElementById('tabList').classList.toggle('active',tab==='list');
+  if(tab==='map'){ if(!map) initMap(); setTimeout(()=>map.invalidateSize(),50); }
+  else { document.getElementById('proxPanel').classList.remove('open'); document.getElementById('tourPanel').classList.remove('open'); }
+  if(tab==='map' && proxCenter && !tourOpen) document.getElementById('proxPanel').classList.add('open');
+  if(tab==='map' && tourOpen) document.getElementById('tourPanel').classList.add('open');
+  refresh();
+}
+
+// ── GÉOLOCALISATION (suivi continu) ────────────────────
+function geolocate(){
+  const btn=document.getElementById('locBtn'), status=document.getElementById('locStatus');
+  if(!navigator.geolocation){ status.textContent='Géolocalisation non supportée'; return; }
+  if(watchId!==null){
+    navigator.geolocation.clearWatch(watchId); watchId=null;
+    btn.textContent='📍 Me localiser'; btn.classList.remove('on');
+    status.textContent='GPS arrêté (dernière position gardée)';
+    return;
+  }
+  firstFix=true; btn.textContent='⏳ …'; status.textContent='Localisation en cours…';
+  watchId = navigator.geolocation.watchPosition(pos=>{
+    userPos={lat:pos.coords.latitude, lon:pos.coords.longitude};
+    const acc=Math.round(pos.coords.accuracy), ll=[userPos.lat,userPos.lon];
+    status.textContent=`GPS ± ${acc} m`;
+    btn.textContent='⏹ Stop GPS'; btn.classList.add('on');
+    document.getElementById('aroundBtn').style.display='inline-block';
+    if(map){
+      if(!userMarker) userMarker=L.circleMarker(ll,{radius:9,color:'#fff',weight:3,fillColor:'#4a9eff',fillOpacity:1}).addTo(map).bindPopup('📍 Vous êtes ici');
+      else userMarker.setLatLng(ll);
+      if(!accCircle) accCircle=L.circle(ll,{radius:acc,color:'#4a9eff',weight:1,fillOpacity:.08,interactive:false}).addTo(map);
+      else accCircle.setLatLng(ll).setRadius(acc);
+      if(firstFix) map.setView(ll,Math.max(map.getZoom(),15));
+    }
+    const now=Date.now();
+    if(firstFix || now-lastRefresh>15000){ // on rafraîchit distances et listes au plus toutes les 15 s
+      firstFix=false; lastRefresh=now;
+      if(proxCenter && !proxCenter.id){ proxCenter.la=userPos.lat; proxCenter.lo=userPos.lon; }
+      refresh();
+    }
+  }, err=>{
+    status.textContent={1:'🔒 Permission refusée',2:'📡 Position indisponible',3:'⏱ Délai dépassé'}[err.code]||'Erreur de localisation';
+    if(err.code===1 || userPos===null){ navigator.geolocation.clearWatch(watchId); watchId=null; btn.textContent='📍 Me localiser'; btn.classList.remove('on'); }
+  }, {enableHighAccuracy:true, maximumAge:10000, timeout:20000});
+}
+function recenter(){
+  if(userPos && map) map.setView([userPos.lat,userPos.lon], Math.max(map.getZoom(),16));
+  else geolocate();
+}
+
+// ── INIT ───────────────────────────────────────────────
+buildFilters();
+updTourBtn();
+showTab(currentTab);
+// Appli installable + fonctionnement sans réseau (page et Leaflet gardés en cache ; le fond de carte reste en ligne)
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw-aires.js').catch(()=>{});
+</script>
+</body>
+</html>
